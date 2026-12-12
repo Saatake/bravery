@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cinzel), Georgia, serif;
+}
+
+:root {
+  --bg-obsidian: #060911;
+  --bg-panel: #0B1220;
+  --gold-primary: #C8AA6E;
+  --gold-bright: #F0E6D2;
+  --gold-dim: #785A28;
+  --hextech-cyan: #0AC8B9;
+}
+
+body {
+  background-color: #060911;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(200, 170, 110, 0.14), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 12% 85%, rgba(10, 200, 185, 0.08), transparent 60%),
+    radial-gradient(ellipse 50% 45% at 88% 85%, rgba(244, 63, 94, 0.08), transparent 60%);
+  color: #F0E6D2;
+  overflow-x: hidden;
+}
+
+/* Custom Hextech scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080D18;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2C271E;
+  border-radius: 9999px;
+  border: 1px solid rgba(200, 170, 110, 0.25);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #785A28;
+}
+
+/* Dramatic Reveal Animations */
+@keyframes revealFlash {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes shockwaveRing {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes splashSettle {
+  0% {
+    transform: scale(1.22);
+    filter: brightness(1.7) saturate(1.4);
+  }
+  45% {
+    filter: brightness(1.15) saturate(1.15);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1) saturate(1);
+  }
+}
+
+@keyframes nameReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+    letter-spacing: 0.22em;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    letter-spacing: 0.06em;
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+@keyframes emberFloat {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-130px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes shakeError {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.animate-reveal-flash {
+  animation: revealFlash 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shockwave {
+  animation: shockwaveRing 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-splash-settle {
+  animation: splashSettle 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-name-reveal {
+  animation: nameReveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shimmer {
+  animation: shimmerSweep 2.6s ease-in-out infinite;
+}
+
+.animate-shake {
+  animation: shakeError 0.42s ease-in-out;
+}
