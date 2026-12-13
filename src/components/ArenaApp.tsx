@@ -2,14 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Award,
   Ban,
+  CheckCircle2,
   Dices,
   Loader2,
   LogOut,
   RotateCcw,
   ShieldAlert,
+  Skull,
   SlidersHorizontal,
   Sparkles,
+  Trophy,
   Volume2,
   VolumeX,
   X,
@@ -20,6 +24,7 @@ import {
   CLASS_LABEL_MAP,
 } from "@/lib/champions";
 import { soundEngine } from "@/lib/sound";
+import { MatchOutcome, MatchRecord } from "@/lib/store";
 import { LoginGate } from "./LoginGate";
 import {
   PlayerConfig,
@@ -27,6 +32,7 @@ import {
   SpinJob,
 } from "./PlayerRouletteCard";
 import { FilterDrawer } from "./FilterDrawer";
+import { MatchHistorySection } from "./MatchHistorySection";
 
 const PLAYERS: PlayerConfig[] = [
   {
@@ -60,7 +66,8 @@ const PLAYERS: PlayerConfig[] = [
 
 type PlayerId = PlayerConfig["id"];
 
-const STORAGE_KEY = "lol-arena-filters-v1";
+const FILTERS_STORAGE_KEY = "lol-arena-filters-v1";
+const MATCHES_STORAGE_KEY = "lol-arena-matches-v1";
 const DEFAULT_REROLLS = 2;
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -85,15 +92,13 @@ function buildRouletteStrip(
     if (i === targetIndex) {
       strip.push(winner);
     } else {
-      // Avoid placing the exact winner right next to the target slot for extra suspense
       let pick = fillerPool[Math.floor(Math.random() * fillerPool.length)];
       if (
         fillerPool.length > 1 &&
         (i === targetIndex - 1 || i === targetIndex + 1) &&
         pick.id === winner.id
       ) {
-        pick =
-          fillerPool.find((c) => c.id !== winner.id) || pick;
+        pick = fillerPool.find((c) => c.id !== winner.id) || pick;
       }
       strip.push(pick);
     }
@@ -111,11 +116,20 @@ export function ArenaApp() {
   const [loadingChamps, setLoadingChamps] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Filters (persisted in localStorage)
+  // Storage mode ("cloud" when Upstash Redis is connected on Vercel, else "local")
+  const [storageMode, setStorageMode] = useState<"cloud" | "local">("local");
+
+  // Filters (synced with cloud if available, always cached in localStorage)
   const [excludedClasses, setExcludedClasses] = useState<ChampionClass[]>([]);
   const [excludedChampionIds, setExcludedChampionIds] = useState<string[]>([]);
   const [filtersHydrated, setFiltersHydrated] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Match History & Scoreboard
+  const [matches, setMatches] = useState<MatchRecord[]>([]);
+  const [matchNote, setMatchNote] = useState("");
+  const [savingMatch, setSavingMatch] = useState(false);
+  const [savedComboKey, setSavedComboKey] = useState<string | null>(null);
 
   // Sound toggle
   const [soundOn, setSoundOn] = useState(true);
@@ -161,60 +175,101 @@ export function ArenaApp() {
 
   const jobCounterRef = useRef(1);
 
-  // Load saved filters from localStorage
-  useEffect(() => {
+  // Helper to read localStorage safely
+  const readLocalMatches = useCallback((): MatchRecord[] => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          excludedClasses?: ChampionClass[];
-          excludedChampionIds?: string[];
-        };
-        if (Array.isArray(parsed.excludedClasses)) {
-          setExcludedClasses(parsed.excludedClasses);
-        }
-        if (Array.isArray(parsed.excludedChampionIds)) {
-          setExcludedChampionIds(parsed.excludedChampionIds);
-        }
-      }
+      const raw = localStorage.getItem(MATCHES_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as MatchRecord[];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      // Ignore storage errors
-    } finally {
-      setFiltersHydrated(true);
+      return [];
     }
   }, []);
 
-  // Persist filters whenever they change
-  useEffect(() => {
-    if (!filtersHydrated) return;
+  const readLocalFilters = useCallback(() => {
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ excludedClasses, excludedChampionIds })
-      );
+      const raw = localStorage.getItem(FILTERS_STORAGE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw) as {
+        excludedClasses?: ChampionClass[];
+        excludedChampionIds?: string[];
+      };
     } catch {
-      // Ignore storage errors
+      return null;
     }
-  }, [excludedClasses, excludedChampionIds, filtersHydrated]);
+  }, []);
 
-  const fetchChampions = useCallback(async () => {
+  // Load initial data after login
+  const loadAppData = useCallback(async () => {
     setLoadingChamps(true);
     setLoadError(null);
+
     try {
-      const res = await fetch("/api/champions");
-      if (res.status === 401) {
+      const [champsRes, matchesRes, filtersRes] = await Promise.all([
+        fetch("/api/champions"),
+        fetch("/api/matches"),
+        fetch("/api/filters"),
+      ]);
+
+      if (champsRes.status === 401) {
         setAuthStatus("unauthenticated");
         return;
       }
-      if (!res.ok) {
+
+      if (!champsRes.ok) {
         throw new Error("Erro ao carregar campeões");
       }
-      const data = (await res.json()) as {
+
+      const champsData = (await champsRes.json()) as {
         version: string;
         champions: Champion[];
       };
-      setRiotVersion(data.version);
-      setChampions(data.champions);
+      setRiotVersion(champsData.version);
+      setChampions(champsData.champions);
+
+      // Hydrate matches (cloud or local)
+      if (matchesRes.ok) {
+        const mData = (await matchesRes.json()) as {
+          mode: "cloud" | "local";
+          matches: MatchRecord[];
+        };
+        setStorageMode(mData.mode);
+        if (mData.mode === "cloud") {
+          setMatches(mData.matches);
+        } else {
+          setMatches(readLocalMatches());
+        }
+      } else {
+        setMatches(readLocalMatches());
+      }
+
+      // Hydrate filters (cloud or local)
+      if (filtersRes.ok) {
+        const fData = (await filtersRes.json()) as {
+          mode: "cloud" | "local";
+          filters: {
+            excludedClasses: ChampionClass[];
+            excludedChampionIds: string[];
+          } | null;
+        };
+        if (fData.mode === "cloud" && fData.filters) {
+          setExcludedClasses(fData.filters.excludedClasses || []);
+          setExcludedChampionIds(fData.filters.excludedChampionIds || []);
+        } else {
+          const localF = readLocalFilters();
+          if (localF?.excludedClasses) setExcludedClasses(localF.excludedClasses);
+          if (localF?.excludedChampionIds)
+            setExcludedChampionIds(localF.excludedChampionIds);
+        }
+      } else {
+        const localF = readLocalFilters();
+        if (localF?.excludedClasses) setExcludedClasses(localF.excludedClasses);
+        if (localF?.excludedChampionIds)
+          setExcludedChampionIds(localF.excludedChampionIds);
+      }
+
+      setFiltersHydrated(true);
     } catch {
       setLoadError(
         "Não foi possível carregar os campeões da Riot. Tente recarregar."
@@ -222,7 +277,34 @@ export function ArenaApp() {
     } finally {
       setLoadingChamps(false);
     }
-  }, []);
+  }, [readLocalFilters, readLocalMatches]);
+
+  // Persist filters to localStorage + cloud (when enabled)
+  useEffect(() => {
+    if (!filtersHydrated || authStatus !== "authenticated") return;
+    try {
+      localStorage.setItem(
+        FILTERS_STORAGE_KEY,
+        JSON.stringify({ excludedClasses, excludedChampionIds })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+
+    if (storageMode === "cloud") {
+      fetch("/api/filters", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ excludedClasses, excludedChampionIds }),
+      }).catch(() => {});
+    }
+  }, [
+    excludedClasses,
+    excludedChampionIds,
+    filtersHydrated,
+    authStatus,
+    storageMode,
+  ]);
 
   // Initial session check
   useEffect(() => {
@@ -233,7 +315,7 @@ export function ArenaApp() {
         if (!active) return;
         if (data.authenticated) {
           setAuthStatus("authenticated");
-          fetchChampions();
+          loadAppData();
         } else {
           setAuthStatus("unauthenticated");
         }
@@ -244,7 +326,7 @@ export function ArenaApp() {
     return () => {
       active = false;
     };
-  }, [fetchChampions]);
+  }, [loadAppData]);
 
   // Available champion pool after class + specific champion bans
   const availableChampions = useMemo(() => {
@@ -258,6 +340,17 @@ export function ArenaApp() {
   }, [champions, excludedClasses, excludedChampionIds]);
 
   const anySpinning = spinning.kim || spinning.edinho || spinning.joao;
+
+  const allThreePicked = Boolean(
+    currentChamps.kim && currentChamps.edinho && currentChamps.joao
+  );
+
+  const currentComboKey = allThreePicked
+    ? `${currentChamps.kim!.id}-${currentChamps.edinho!.id}-${currentChamps.joao!.id}`
+    : null;
+
+  const alreadyRecordedThisCombo =
+    currentComboKey !== null && savedComboKey === currentComboKey;
 
   const showTempWarning = useCallback((msg: string) => {
     setWarningMsg(msg);
@@ -305,7 +398,8 @@ export function ArenaApp() {
       },
     };
 
-    // Reset round history & restore rerolls for a fresh 3-player roll
+    setSavedComboKey(null);
+    setMatchNote("");
     setHistory({ kim: [], edinho: [], joao: [] });
     setRerolls({
       kim: DEFAULT_REROLLS,
@@ -321,7 +415,6 @@ export function ArenaApp() {
     (playerId: PlayerId, isReroll: boolean) => {
       if (spinning[playerId]) return;
 
-      // Avoid champions currently held or being rolled by the other 2 players
       const takenIds = new Set<string>();
       for (const p of PLAYERS) {
         if (p.id === playerId) continue;
@@ -331,7 +424,6 @@ export function ArenaApp() {
         if (spinning[p.id] && activeJob) takenIds.add(activeJob.winner.id);
       }
 
-      // Also avoid this player's current champion & recent reroll history if possible
       const selfAvoid = new Set<string>();
       const selfCurrent = currentChamps[playerId];
       if (selfCurrent) selfAvoid.add(selfCurrent.id);
@@ -341,7 +433,6 @@ export function ArenaApp() {
         (c) => !takenIds.has(c.id) && !selfAvoid.has(c.id)
       );
 
-      // Fallback if pool is tiny: only avoid the other 2 players' champs
       if (candidates.length === 0) {
         candidates = availableChampions.filter((c) => !takenIds.has(c.id));
       }
@@ -364,6 +455,8 @@ export function ArenaApp() {
         durationMs: 2800,
       };
 
+      setSavedComboKey(null);
+
       if (isReroll && selfCurrent) {
         setHistory((prev) => ({
           ...prev,
@@ -378,7 +471,14 @@ export function ArenaApp() {
       setSpinJobs((prev) => ({ ...prev, [playerId]: job }));
       setSpinning((prev) => ({ ...prev, [playerId]: true }));
     },
-    [availableChampions, currentChamps, history, showTempWarning, spinJobs, spinning]
+    [
+      availableChampions,
+      currentChamps,
+      history,
+      showTempWarning,
+      spinJobs,
+      spinning,
+    ]
   );
 
   const handleRollSolo = useCallback(
@@ -404,6 +504,120 @@ export function ArenaApp() {
     []
   );
 
+  // Record the current 3-champion match into Scoreboard + History
+  const handleRecordMatch = useCallback(
+    async (outcome: MatchOutcome) => {
+      if (
+        !currentChamps.kim ||
+        !currentChamps.edinho ||
+        !currentChamps.joao ||
+        savingMatch
+      ) {
+        return;
+      }
+
+      setSavingMatch(true);
+      const record: MatchRecord = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        createdAt: new Date().toISOString(),
+        outcome,
+        note: matchNote.trim() || undefined,
+        picks: {
+          kim: {
+            id: currentChamps.kim.id,
+            name: currentChamps.kim.name,
+            icon: currentChamps.kim.icon,
+            tags: currentChamps.kim.tags,
+          },
+          edinho: {
+            id: currentChamps.edinho.id,
+            name: currentChamps.edinho.name,
+            icon: currentChamps.edinho.icon,
+            tags: currentChamps.edinho.tags,
+          },
+          joao: {
+            id: currentChamps.joao.id,
+            name: currentChamps.joao.name,
+            icon: currentChamps.joao.icon,
+            tags: currentChamps.joao.tags,
+          },
+        },
+      };
+
+      try {
+        const res = await fetch("/api/matches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(record),
+        });
+
+        if (res.ok) {
+          const data = (await res.json()) as {
+            mode: "cloud" | "local";
+            matches?: MatchRecord[];
+          };
+          if (data.mode === "cloud" && Array.isArray(data.matches)) {
+            setMatches(data.matches);
+          } else {
+            setMatches((prev) => {
+              const updated = [record, ...prev].slice(0, 150);
+              try {
+                localStorage.setItem(
+                  MATCHES_STORAGE_KEY,
+                  JSON.stringify(updated)
+                );
+              } catch {}
+              return updated;
+            });
+          }
+        }
+        setSavedComboKey(currentComboKey);
+        setMatchNote("");
+      } catch {
+        showTempWarning("Não foi possível salvar a partida. Tente novamente.");
+      } finally {
+        setSavingMatch(false);
+      }
+    },
+    [currentChamps, currentComboKey, matchNote, savingMatch, showTempWarning]
+  );
+
+  const handleDeleteMatch = useCallback(async (id: string) => {
+    setMatches((prev) => {
+      const updated = prev.filter((m) => m.id !== id);
+      try {
+        localStorage.setItem(MATCHES_STORAGE_KEY, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    try {
+      const res = await fetch(`/api/matches?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          mode: "cloud" | "local";
+          matches?: MatchRecord[];
+        };
+        if (data.mode === "cloud" && Array.isArray(data.matches)) {
+          setMatches(data.matches);
+        }
+      }
+    } catch {}
+  }, []);
+
+  const handleClearAllMatches = useCallback(async () => {
+    setMatches([]);
+    try {
+      localStorage.removeItem(MATCHES_STORAGE_KEY);
+    } catch {}
+
+    try {
+      await fetch("/api/matches?clear=1", { method: "DELETE" });
+    } catch {}
+  }, []);
+
   const handleNewMatch = useCallback(() => {
     if (anySpinning) return;
     setCurrentChamps({ kim: null, edinho: null, joao: null });
@@ -413,6 +627,8 @@ export function ArenaApp() {
       edinho: DEFAULT_REROLLS,
       joao: DEFAULT_REROLLS,
     });
+    setSavedComboKey(null);
+    setMatchNote("");
   }, [anySpinning]);
 
   const handleToggleSound = useCallback(() => {
@@ -476,7 +692,7 @@ export function ArenaApp() {
       <LoginGate
         onSuccess={() => {
           setAuthStatus("authenticated");
-          fetchChampions();
+          loadAppData();
         }}
       />
     );
@@ -604,9 +820,7 @@ export function ArenaApp() {
                 <Dices
                   className={`w-6 h-6 ${anySpinning ? "animate-spin" : ""}`}
                 />
-                <span>
-                  {anySpinning ? "Sorteando..." : "Sortear os 3"}
-                </span>
+                <span>{anySpinning ? "Sorteando..." : "Sortear os 3"}</span>
               </button>
 
               {/* Individual Quick-Roll Buttons */}
@@ -640,7 +854,7 @@ export function ArenaApp() {
               </div>
             </section>
 
-            {/* Warning Banner (if pool too small) */}
+            {/* Warning Banner */}
             {warningMsg && (
               <div className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/45 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-200">
                 <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400" />
@@ -670,6 +884,95 @@ export function ArenaApp() {
                 />
               ))}
             </section>
+
+            {/* Quick Match Result Recorder Bar (appears once all 3 champs are locked in) */}
+            {allThreePicked && !anySpinning && (
+              <section className="rounded-2xl border border-[#C8AA6E]/35 bg-gradient-to-r from-[#0C1322] via-[#10182A] to-[#0C1322] p-4 sm:p-5 shadow-[0_10px_35px_rgba(0,0,0,0.4)]">
+                {alreadyRecordedThisCombo ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-emerald-300 text-sm font-semibold">
+                      <CheckCircle2 className="w-5 h-5" />
+                      <span>
+                        Partida registrada no placar! Bora pro próximo sorteio?
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRollAll}
+                      className="px-4 py-2 rounded-xl bg-[#C8AA6E]/20 border border-[#C8AA6E]/55 text-xs font-bold uppercase tracking-wider text-[#F9E7BE] hover:bg-[#C8AA6E]/30 transition cursor-pointer"
+                    >
+                      Sortear próximo trio
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C8AA6E]">
+                        Registrar Resultado no Placar
+                      </p>
+                      <p className="text-xs text-[#9C978A] mt-0.5">
+                        Como foi o trio{" "}
+                        <strong className="text-[#0AC8B9]">
+                          {currentChamps.kim?.name}
+                        </strong>
+                        ,{" "}
+                        <strong className="text-[#C8AA6E]">
+                          {currentChamps.edinho?.name}
+                        </strong>{" "}
+                        &{" "}
+                        <strong className="text-[#F43F5E]">
+                          {currentChamps.joao?.name}
+                        </strong>
+                        ?
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                      <input
+                        type="text"
+                        value={matchNote}
+                        onChange={(e) => setMatchNote(e.target.value)}
+                        maxLength={60}
+                        placeholder="Obs. opcional (ex: Azir carregou)"
+                        className="rounded-xl border border-white/15 bg-[#060A14] px-3.5 py-2 text-xs text-[#F0E6D2] placeholder-[#6B675E] focus:outline-none focus:border-[#C8AA6E] sm:w-56"
+                      />
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={savingMatch}
+                          onClick={() => handleRecordMatch("first")}
+                          className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#C8AA6E]/70 bg-[#C8AA6E]/20 text-xs font-bold uppercase tracking-wider text-[#F9E7BE] hover:bg-[#C8AA6E]/30 disabled:opacity-50 transition cursor-pointer"
+                        >
+                          <Trophy className="w-4 h-4 text-[#E6C886]" />
+                          <span>1º Lugar</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={savingMatch}
+                          onClick={() => handleRecordMatch("top4")}
+                          className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#0AC8B9]/60 bg-[#0AC8B9]/15 text-xs font-bold uppercase tracking-wider text-[#7CF3E8] hover:bg-[#0AC8B9]/25 disabled:opacity-50 transition cursor-pointer"
+                        >
+                          <Award className="w-4 h-4 text-[#0AC8B9]" />
+                          <span>Top 4</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={savingMatch}
+                          onClick={() => handleRecordMatch("loss")}
+                          className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-rose-500/55 bg-rose-500/15 text-xs font-bold uppercase tracking-wider text-rose-200 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+                        >
+                          <Skull className="w-4 h-4 text-rose-400" />
+                          <span>Derrota</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Active Banlist Pill Summary Bar */}
             {totalExcludedFilters > 0 && (
@@ -706,6 +1009,14 @@ export function ArenaApp() {
                 </button>
               </section>
             )}
+
+            {/* Scoreboard & Match History Section */}
+            <MatchHistorySection
+              matches={matches}
+              storageMode={storageMode}
+              onDeleteMatch={handleDeleteMatch}
+              onClearAll={handleClearAllMatches}
+            />
           </>
         )}
       </main>
