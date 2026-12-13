@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Award,
   Ban,
   CheckCircle2,
@@ -12,7 +13,6 @@ import {
   ShieldAlert,
   Skull,
   SlidersHorizontal,
-  Sparkles,
   Trophy,
   Volume2,
   VolumeX,
@@ -112,7 +112,6 @@ export function ArenaApp() {
   >("checking");
 
   const [champions, setChampions] = useState<Champion[]>([]);
-  const [riotVersion, setRiotVersion] = useState<string>("");
   const [loadingChamps, setLoadingChamps] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -166,6 +165,9 @@ export function ArenaApp() {
     edinho: false,
     joao: false,
   });
+
+  // Solo focus mode: when rolling only one player, spotlight just that player
+  const [focusedPlayerId, setFocusedPlayerId] = useState<PlayerId | null>(null);
 
   const [warningMsg, setWarningMsg] = useState<string | null>(null);
   const [splashPreview, setSplashPreview] = useState<{
@@ -225,7 +227,6 @@ export function ArenaApp() {
         version: string;
         champions: Champion[];
       };
-      setRiotVersion(champsData.version);
       setChampions(champsData.champions);
 
       // Hydrate matches (cloud or local)
@@ -398,6 +399,7 @@ export function ArenaApp() {
       },
     };
 
+    setFocusedPlayerId(null);
     setSavedComboKey(null);
     setMatchNote("");
     setHistory({ kim: [], edinho: [], joao: [] });
@@ -483,6 +485,7 @@ export function ArenaApp() {
 
   const handleRollSolo = useCallback(
     (playerId: PlayerId) => {
+      setFocusedPlayerId(playerId);
       triggerSingleRoll(playerId, false);
     },
     [triggerSingleRoll]
@@ -620,6 +623,7 @@ export function ArenaApp() {
 
   const handleNewMatch = useCallback(() => {
     if (anySpinning) return;
+    setFocusedPlayerId(null);
     setCurrentChamps({ kim: null, edinho: null, joao: null });
     setHistory({ kim: [], edinho: [], joao: [] });
     setRerolls({
@@ -627,6 +631,7 @@ export function ArenaApp() {
       edinho: DEFAULT_REROLLS,
       joao: DEFAULT_REROLLS,
     });
+    setFocusedPlayerId(null);
     setSavedComboKey(null);
     setMatchNote("");
   }, [anySpinning]);
@@ -703,83 +708,62 @@ export function ArenaApp() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Top Hextech Navbar */}
-      <header className="sticky top-0 z-30 border-b border-[#C8AA6E]/20 bg-[#060911]/85 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-[#C8AA6E]/25 to-[#0AC8B9]/15 border border-[#C8AA6E]/50 shadow-[0_0_20px_rgba(200,170,110,0.18)]">
-              <Sparkles className="w-5 h-5 text-[#C8AA6E]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-[family-name:var(--font-cinzel)] text-lg sm:text-xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-[#FFFDF7] via-[#E8D2A0] to-[#C8AA6E]">
-                  ARENA SORTEADOR
-                </h1>
-                {riotVersion && (
-                  <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0AC8B9]/15 border border-[#0AC8B9]/35 text-[#0AC8B9]">
-                    Patch {riotVersion}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-[#8E897E]">
-                Trio: <span className="text-[#0AC8B9]">Kim</span> ·{" "}
-                <span className="text-[#C8AA6E]">Edinho</span> ·{" "}
-                <span className="text-[#F43F5E]">João Pedro</span>
-              </p>
-            </div>
-          </div>
+      {/* Clean Minimal Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#060911]/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setFocusedPlayerId(null)}
+            className="font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-bold tracking-[0.2em] text-[#E8D2A0] hover:text-[#FFFDF7] transition cursor-pointer"
+          >
+            ARENA
+          </button>
 
-          {/* Right Controls */}
-          <div className="flex items-center gap-2">
-            {/* Filters & Banlist Button */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
                 totalExcludedFilters > 0
-                  ? "border-rose-500/50 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20"
-                  : "border-[#C8AA6E]/30 bg-white/5 text-[#E8DFCE] hover:border-[#C8AA6E]/65 hover:bg-white/10"
+                  ? "border-rose-500/45 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20"
+                  : "border-white/10 bg-white/[0.04] text-[#D8D2C5] hover:border-white/25 hover:text-white"
               }`}
             >
-              <SlidersHorizontal className="w-4 h-4 text-[#C8AA6E]" />
-              <span>Filtros & Banlist</span>
-              <span className="px-1.5 py-0.5 rounded-md bg-black/40 text-[11px] font-bold text-[#0AC8B9]">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#C8AA6E]" />
+              <span>Filtros</span>
+              <span className="text-[11px] text-[#8E897E]">
                 {availableChampions.length}
               </span>
             </button>
 
-            {/* Sound Toggle */}
             <button
               type="button"
               onClick={handleToggleSound}
               title={soundOn ? "Silenciar efeitos sonoros" : "Ativar som"}
-              className="p-2 rounded-xl border border-white/10 bg-white/5 text-[#C8C3B6] hover:text-[#F0E6D2] hover:border-[#C8AA6E]/45 transition cursor-pointer"
+              className="p-2 rounded-lg text-[#9C978A] hover:text-[#F0E6D2] hover:bg-white/5 transition cursor-pointer"
             >
               {soundOn ? (
-                <Volume2 className="w-4 h-4 text-[#C8AA6E]" />
+                <Volume2 className="w-4 h-4" />
               ) : (
-                <VolumeX className="w-4 h-4 text-[#6B675E]" />
+                <VolumeX className="w-4 h-4 opacity-50" />
               )}
             </button>
 
-            {/* Reset Match */}
             <button
               type="button"
               onClick={handleNewMatch}
               disabled={anySpinning}
               title="Limpar mesa e resetar rerolls"
-              className="p-2 rounded-xl border border-white/10 bg-white/5 text-[#C8C3B6] hover:text-[#F0E6D2] hover:border-[#C8AA6E]/45 disabled:opacity-40 transition cursor-pointer"
+              className="p-2 rounded-lg text-[#9C978A] hover:text-[#F0E6D2] hover:bg-white/5 disabled:opacity-35 transition cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
 
-            {/* Logout */}
             <button
               type="button"
               onClick={handleLogout}
               title="Sair"
-              className="p-2 rounded-xl border border-white/10 bg-white/5 text-[#8C887E] hover:text-rose-300 hover:border-rose-500/40 transition cursor-pointer"
+              className="p-2 rounded-lg text-[#7E7A70] hover:text-rose-300 hover:bg-white/5 transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -828,29 +812,40 @@ export function ArenaApp() {
                 <span className="text-[11px] uppercase tracking-[0.16em] text-[#8E897E] mr-1 hidden sm:inline">
                   Ou individual:
                 </span>
-                {PLAYERS.map((player) => (
-                  <button
-                    key={player.id}
-                    type="button"
-                    onClick={() => handleRollSolo(player.id)}
-                    disabled={
-                      spinning[player.id] || availableChampions.length === 0
-                    }
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl border bg-[#060A14]/90 text-xs font-bold uppercase tracking-wider text-[#F0E6D2] hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-                    style={{
-                      borderColor: `${player.accentHex}66`,
-                    }}
-                  >
-                    <span
-                      className="w-2 h-2 rounded-full"
+                {PLAYERS.map((player) => {
+                  const isFocused = focusedPlayerId === player.id;
+                  return (
+                    <button
+                      key={player.id}
+                      type="button"
+                      onClick={() => handleRollSolo(player.id)}
+                      disabled={
+                        spinning[player.id] || availableChampions.length === 0
+                      }
+                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold uppercase tracking-wider text-[#F0E6D2] hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
                       style={{
-                        backgroundColor: player.accentHex,
-                        boxShadow: `0 0 8px ${player.accentHex}`,
+                        borderColor: isFocused
+                          ? player.accentHex
+                          : `${player.accentHex}55`,
+                        backgroundColor: isFocused
+                          ? player.badgeBg
+                          : "rgba(6, 10, 20, 0.9)",
+                        boxShadow: isFocused
+                          ? `0 0 18px ${player.accentGlow}`
+                          : undefined,
                       }}
-                    />
-                    <span>Só o {player.name}</span>
-                  </button>
-                ))}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{
+                          backgroundColor: player.accentHex,
+                          boxShadow: `0 0 8px ${player.accentHex}`,
+                        }}
+                      />
+                      <span>Só o {player.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
 
@@ -862,28 +857,84 @@ export function ArenaApp() {
               </div>
             )}
 
-            {/* 3-Column Arena Stage: KIM, EDINHO & JOÃO PEDRO */}
-            <section className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
-              {PLAYERS.map((player, idx) => (
-                <PlayerRouletteCard
-                  key={player.id}
-                  player={player}
-                  playerIndex={idx}
-                  champion={currentChamps[player.id]}
-                  history={history[player.id]}
-                  rerollsLeft={rerolls[player.id]}
-                  spinJob={spinJobs[player.id]}
-                  isSpinning={spinning[player.id]}
-                  canRoll={availableChampions.length > 0}
-                  onSpinComplete={handleSpinComplete}
-                  onRollSolo={handleRollSolo}
-                  onReroll={handleReroll}
-                  onPreviewSplash={(p, c) =>
-                    setSplashPreview({ player: p, champion: c })
-                  }
-                />
-              ))}
-            </section>
+            {/* Arena Stage: Solo Spotlight Mode OR 3-Column Trio View */}
+            {focusedPlayerId ? (
+              (() => {
+                const focusedIdx = PLAYERS.findIndex(
+                  (p) => p.id === focusedPlayerId
+                );
+                const focusedPlayer = PLAYERS[focusedIdx];
+                return (
+                  <section className="relative flex flex-col items-center gap-4 py-2">
+                    {/* Ambient Spotlight behind focused player */}
+                    <div
+                      className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full blur-[110px] opacity-25"
+                      style={{ backgroundColor: focusedPlayer.accentHex }}
+                    />
+
+                    <div className="relative z-10 w-full max-w-[440px] flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setFocusedPlayerId(null)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-[#0A101D]/90 text-xs font-semibold text-[#D6D0C4] hover:text-white hover:border-[#C8AA6E]/50 transition cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Voltar para os 3</span>
+                      </button>
+
+                      <span className="text-[11px] uppercase tracking-[0.18em] text-[#8E897E]">
+                        Modo Foco ·{" "}
+                        <strong style={{ color: focusedPlayer.accentHex }}>
+                          {focusedPlayer.name}
+                        </strong>
+                      </span>
+                    </div>
+
+                    <div className="relative z-10 w-full max-w-[440px]">
+                      <PlayerRouletteCard
+                        key={focusedPlayer.id}
+                        player={focusedPlayer}
+                        playerIndex={focusedIdx}
+                        champion={currentChamps[focusedPlayer.id]}
+                        history={history[focusedPlayer.id]}
+                        rerollsLeft={rerolls[focusedPlayer.id]}
+                        spinJob={spinJobs[focusedPlayer.id]}
+                        isSpinning={spinning[focusedPlayer.id]}
+                        canRoll={availableChampions.length > 0}
+                        onSpinComplete={handleSpinComplete}
+                        onRollSolo={handleRollSolo}
+                        onReroll={handleReroll}
+                        onPreviewSplash={(p, c) =>
+                          setSplashPreview({ player: p, champion: c })
+                        }
+                      />
+                    </div>
+                  </section>
+                );
+              })()
+            ) : (
+              <section className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+                {PLAYERS.map((player, idx) => (
+                  <PlayerRouletteCard
+                    key={player.id}
+                    player={player}
+                    playerIndex={idx}
+                    champion={currentChamps[player.id]}
+                    history={history[player.id]}
+                    rerollsLeft={rerolls[player.id]}
+                    spinJob={spinJobs[player.id]}
+                    isSpinning={spinning[player.id]}
+                    canRoll={availableChampions.length > 0}
+                    onSpinComplete={handleSpinComplete}
+                    onRollSolo={handleRollSolo}
+                    onReroll={handleReroll}
+                    onPreviewSplash={(p, c) =>
+                      setSplashPreview({ player: p, champion: c })
+                    }
+                  />
+                ))}
+              </section>
+            )}
 
             {/* Quick Match Result Recorder Bar (appears once all 3 champs are locked in) */}
             {allThreePicked && !anySpinning && (
