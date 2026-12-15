@@ -1032,10 +1032,18 @@ export function ArenaApp() {
       }
     };
 
-    const interval = setInterval(poll, 2500);
+    const interval = setInterval(poll, 1200);
+    const onVisible = () => {
+      if (!document.hidden) poll();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+
     return () => {
       cancelled = true;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
     };
   }, [authStatus, availableChampions, champions, storageMode]);
 
