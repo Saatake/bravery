@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Dices,
+  ExternalLink,
   Maximize2,
   RefreshCw,
   Sparkles,
   Swords,
 } from "lucide-react";
-import { Champion, CLASS_LABEL_MAP } from "@/lib/champions";
+import { Champion, CLASS_LABEL_MAP, getOpggArenaUrl } from "@/lib/champions";
 import { soundEngine } from "@/lib/sound";
 
 export interface PlayerConfig {
@@ -420,29 +421,45 @@ export function PlayerRouletteCard({
           )}
         </div>
 
-        {/* Reroll Button */}
-        <button
-          type="button"
-          onClick={() => onReroll(player.id)}
-          disabled={isSpinning || !champion || rerollsLeft <= 0 || !canRoll}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold uppercase tracking-wider transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-          style={{
-            borderColor:
-              rerollsLeft > 0 && champion
-                ? "rgba(200, 170, 110, 0.55)"
-                : "rgba(255, 255, 255, 0.1)",
-            backgroundColor:
-              rerollsLeft > 0 && champion
-                ? "rgba(200, 170, 110, 0.14)"
-                : "rgba(255, 255, 255, 0.03)",
-            color: rerollsLeft > 0 && champion ? "#F0E6D2" : "#7A776E",
-          }}
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${isSpinning ? "animate-spin" : ""}`}
-          />
-          <span>Reroll ({rerollsLeft})</span>
-        </button>
+        {/* Right Footer Actions: Build OP.GG + Reroll */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {champion && !isSpinning && (
+            <a
+              href={getOpggArenaUrl(champion.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Ver melhores cartas e itens de ${champion.name} no OP.GG Arena`}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#0AC8B9]/40 bg-[#0AC8B9]/10 text-xs font-bold uppercase tracking-wider text-[#7CF3E8] hover:bg-[#0AC8B9]/20 hover:border-[#0AC8B9]/70 transition"
+            >
+              <span>Build</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+
+          {/* Reroll Button */}
+          <button
+            type="button"
+            onClick={() => onReroll(player.id)}
+            disabled={isSpinning || !champion || rerollsLeft <= 0 || !canRoll}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold uppercase tracking-wider transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+            style={{
+              borderColor:
+                rerollsLeft > 0 && champion
+                  ? "rgba(200, 170, 110, 0.55)"
+                  : "rgba(255, 255, 255, 0.1)",
+              backgroundColor:
+                rerollsLeft > 0 && champion
+                  ? "rgba(200, 170, 110, 0.14)"
+                  : "rgba(255, 255, 255, 0.03)",
+              color: rerollsLeft > 0 && champion ? "#F0E6D2" : "#7A776E",
+            }}
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isSpinning ? "animate-spin" : ""}`}
+            />
+            <span>Reroll ({rerollsLeft})</span>
+          </button>
+        </div>
       </div>
     </div>
   );

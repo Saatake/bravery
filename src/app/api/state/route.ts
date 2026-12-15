@@ -51,6 +51,10 @@ export async function PUT(request: Request) {
         body.focusedPlayerId !== undefined
           ? body.focusedPlayerId
           : (existing?.focusedPlayerId ?? null),
+      activeChallengeId:
+        body.activeChallengeId !== undefined
+          ? body.activeChallengeId
+          : (existing?.activeChallengeId ?? null),
       lastSpinEvent:
         body.lastSpinEvent !== undefined
           ? body.lastSpinEvent

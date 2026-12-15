@@ -43,6 +43,7 @@ export interface LiveRoomState {
   history: Record<PlayerId, Champion[]>;
   rerolls: Record<PlayerId, number>;
   focusedPlayerId: PlayerId | null;
+  activeChallengeId?: string | null;
   lastSpinEvent?: LiveSpinEvent | null;
   matchesUpdatedAt?: number;
   filtersUpdatedAt?: number;

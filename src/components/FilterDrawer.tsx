@@ -6,12 +6,14 @@ import {
   Check,
   Copy,
   Download,
+  Lock,
   RotateCcw,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 import {
+  ArenaChallenge,
   Champion,
   CHAMPION_CLASSES,
   ChampionClass,
@@ -24,6 +26,7 @@ interface FilterDrawerProps {
   champions: Champion[];
   excludedClasses: ChampionClass[];
   excludedChampionIds: string[];
+  activeChallenge: ArenaChallenge | null;
   availableCount: number;
   onToggleClass: (cls: ChampionClass) => void;
   onToggleChampion: (champId: string) => void;
@@ -37,6 +40,7 @@ export function FilterDrawer({
   champions,
   excludedClasses,
   excludedChampionIds,
+  activeChallenge,
   availableCount,
   onToggleClass,
   onToggleChampion,
@@ -148,6 +152,28 @@ export function FilterDrawer({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+          {/* Active Challenge Lock Notice */}
+          {activeChallenge && (
+            <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-amber-500/20 border border-amber-500/40 shrink-0">
+                <Lock className="w-4 h-4 text-amber-300" />
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-300">
+                  Desafio Ativo · Filtros Travados
+                </p>
+                <p className="text-sm font-bold text-[#F9F1DF] mt-0.5">
+                  {activeChallenge.title}
+                </p>
+                <p className="text-xs text-amber-100/80 mt-0.5">
+                  {activeChallenge.description} Campeões fora dessa regra ficam
+                  bloqueados com cadeado e não podem ser liberados enquanto o
+                  modo Desafios estiver ligado.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* 1. Exclude Classes */}
           <section>
             <div className="flex items-center justify-between mb-3">
@@ -155,12 +181,17 @@ export function FilterDrawer({
                 1. Tirar Classes Inteiras
               </h3>
               <span className="text-[11px] text-[#7E7A70]">
-                Clique para remover do sorteio
+                {activeChallenge
+                  ? "Classes bloqueadas pelo desafio ficam travadas"
+                  : "Clique para remover do sorteio"}
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {CHAMPION_CLASSES.map((cls) => {
+                const isLockedByChallenge = Boolean(
+                  activeChallenge?.lockedOutClasses?.includes(cls.id)
+                );
                 const isBanned = excludedClassSet.has(cls.id);
                 const countInClass = champions.filter((c) =>
                   c.tags.includes(cls.id)
@@ -170,22 +201,34 @@ export function FilterDrawer({
                   <button
                     key={cls.id}
                     type="button"
+                    disabled={isLockedByChallenge}
                     onClick={() => onToggleClass(cls.id)}
-                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
-                      isBanned
-                        ? "border-rose-500/60 bg-rose-500/15 text-rose-200"
-                        : "border-white/10 bg-white/[0.03] text-[#E6DFCF] hover:border-[#C8AA6E]/45 hover:bg-white/[0.06]"
+                    title={
+                      isLockedByChallenge
+                        ? `Travado pelo desafio "${activeChallenge?.title}"`
+                        : undefined
+                    }
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-left transition ${
+                      isLockedByChallenge
+                        ? "border-amber-500/45 bg-amber-950/30 text-amber-200/75 cursor-not-allowed opacity-75"
+                        : isBanned
+                          ? "border-rose-500/60 bg-rose-500/15 text-rose-200 cursor-pointer"
+                          : "border-white/10 bg-white/[0.03] text-[#E6DFCF] hover:border-[#C8AA6E]/45 hover:bg-white/[0.06] cursor-pointer"
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      {isBanned ? (
+                      {isLockedByChallenge ? (
+                        <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                      ) : isBanned ? (
                         <Ban className="w-4 h-4 text-rose-400 shrink-0" />
                       ) : (
                         <span className="w-2 h-2 rounded-full bg-[#0AC8B9]" />
                       )}
                       <span
                         className={`text-sm font-semibold ${
-                          isBanned ? "line-through opacity-90" : ""
+                          isLockedByChallenge || isBanned
+                            ? "line-through opacity-90"
+                            : ""
                         }`}
                       >
                         {cls.label}
@@ -313,6 +356,9 @@ export function FilterDrawer({
 
             <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
               {filteredGrid.map((champ) => {
+                const isLockedByChallenge = Boolean(
+                  activeChallenge && !activeChallenge.allows(champ)
+                );
                 const isChampBanned = excludedChampSet.has(champ.id);
                 const isClassBanned = champ.tags.some((t) =>
                   excludedClassSet.has(t)
@@ -322,16 +368,23 @@ export function FilterDrawer({
                   <button
                     key={champ.id}
                     type="button"
+                    disabled={isLockedByChallenge}
                     onClick={() => onToggleChampion(champ.id)}
-                    title={`${champ.name} (${champ.tags
-                      .map((t) => CLASS_LABEL_MAP[t])
-                      .join(", ")})`}
-                    className={`group relative flex flex-col items-center p-1.5 rounded-xl border transition cursor-pointer ${
-                      isChampBanned
-                        ? "border-rose-500/70 bg-rose-500/15"
-                        : isClassBanned
-                          ? "border-amber-500/30 bg-white/[0.02] opacity-45"
-                          : "border-white/10 bg-white/[0.03] hover:border-[#C8AA6E]/60 hover:bg-white/[0.07]"
+                    title={
+                      isLockedByChallenge
+                        ? `${champ.name} — Travado pelo desafio "${activeChallenge?.title}"`
+                        : `${champ.name} (${champ.tags
+                            .map((t) => CLASS_LABEL_MAP[t])
+                            .join(", ")})`
+                    }
+                    className={`group relative flex flex-col items-center p-1.5 rounded-xl border transition ${
+                      isLockedByChallenge
+                        ? "border-amber-500/35 bg-amber-950/20 opacity-50 cursor-not-allowed"
+                        : isChampBanned
+                          ? "border-rose-500/70 bg-rose-500/15 cursor-pointer"
+                          : isClassBanned
+                            ? "border-amber-500/30 bg-white/[0.02] opacity-45 cursor-pointer"
+                            : "border-white/10 bg-white/[0.03] hover:border-[#C8AA6E]/60 hover:bg-white/[0.07] cursor-pointer"
                     }`}
                   >
                     <div className="relative w-12 h-12 rounded-lg overflow-hidden">
@@ -341,20 +394,28 @@ export function FilterDrawer({
                         alt={champ.name}
                         loading="lazy"
                         className={`w-full h-full object-cover transition ${
-                          isChampBanned ? "grayscale opacity-50" : ""
+                          isLockedByChallenge || isChampBanned
+                            ? "grayscale opacity-45"
+                            : ""
                         }`}
                       />
-                      {isChampBanned && (
+                      {isLockedByChallenge ? (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/55">
+                          <Lock className="w-5 h-5 text-amber-400" />
+                        </div>
+                      ) : isChampBanned ? (
                         <div className="absolute inset-0 flex items-center justify-center bg-rose-950/50">
                           <Ban className="w-6 h-6 text-rose-400" />
                         </div>
-                      )}
+                      ) : null}
                     </div>
                     <span
                       className={`mt-1 text-[11px] font-medium truncate w-full text-center ${
-                        isChampBanned
-                          ? "text-rose-300 line-through"
-                          : "text-[#D6D0C4]"
+                        isLockedByChallenge
+                          ? "text-amber-200/70 line-through"
+                          : isChampBanned
+                            ? "text-rose-300 line-through"
+                            : "text-[#D6D0C4]"
                       }`}
                     >
                       {champ.name}
