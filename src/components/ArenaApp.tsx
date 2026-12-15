@@ -1547,34 +1547,54 @@ export function ArenaApp() {
                         className="rounded-xl border border-white/15 bg-[#060A14] px-3.5 py-2 text-xs text-[#F0E6D2] placeholder-[#6B675E] focus:outline-none focus:border-[#C8AA6E] sm:w-56"
                       />
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           disabled={savingMatch}
                           onClick={() => handleRecordMatch("first")}
-                          className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#C8AA6E]/70 bg-[#C8AA6E]/20 text-xs font-bold uppercase tracking-wider text-[#F9E7BE] hover:bg-[#C8AA6E]/30 disabled:opacity-50 transition cursor-pointer"
+                          className="flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-[#C8AA6E]/70 bg-[#C8AA6E]/20 text-xs font-bold uppercase tracking-wider text-[#F9E7BE] hover:bg-[#C8AA6E]/30 disabled:opacity-50 transition cursor-pointer"
                         >
-                          <Trophy className="w-4 h-4 text-[#E6C886]" />
-                          <span>1º Lugar</span>
+                          <Trophy className="w-3.5 h-3.5 text-[#E6C886]" />
+                          <span>1º</span>
                         </button>
 
                         <button
                           type="button"
                           disabled={savingMatch}
-                          onClick={() => handleRecordMatch("top4")}
-                          className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#0AC8B9]/60 bg-[#0AC8B9]/15 text-xs font-bold uppercase tracking-wider text-[#7CF3E8] hover:bg-[#0AC8B9]/25 disabled:opacity-50 transition cursor-pointer"
+                          onClick={() => handleRecordMatch("second")}
+                          className="flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-slate-300/50 bg-slate-300/15 text-xs font-bold uppercase tracking-wider text-slate-200 hover:bg-slate-300/25 disabled:opacity-50 transition cursor-pointer"
                         >
-                          <Award className="w-4 h-4 text-[#0AC8B9]" />
-                          <span>Top 4</span>
+                          <Award className="w-3.5 h-3.5 text-slate-300" />
+                          <span>2º</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={savingMatch}
+                          onClick={() => handleRecordMatch("third")}
+                          className="flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-amber-600/60 bg-amber-600/15 text-xs font-bold uppercase tracking-wider text-amber-200 hover:bg-amber-600/25 disabled:opacity-50 transition cursor-pointer"
+                        >
+                          <Award className="w-3.5 h-3.5 text-amber-400" />
+                          <span>3º</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={savingMatch}
+                          onClick={() => handleRecordMatch("fourth")}
+                          className="flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-[#0AC8B9]/60 bg-[#0AC8B9]/15 text-xs font-bold uppercase tracking-wider text-[#7CF3E8] hover:bg-[#0AC8B9]/25 disabled:opacity-50 transition cursor-pointer"
+                        >
+                          <Award className="w-3.5 h-3.5 text-[#0AC8B9]" />
+                          <span>4º</span>
                         </button>
 
                         <button
                           type="button"
                           disabled={savingMatch}
                           onClick={() => handleRecordMatch("loss")}
-                          className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-rose-500/55 bg-rose-500/15 text-xs font-bold uppercase tracking-wider text-rose-200 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+                          className="flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-rose-500/55 bg-rose-500/15 text-xs font-bold uppercase tracking-wider text-rose-200 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
                         >
-                          <Skull className="w-4 h-4 text-rose-400" />
+                          <Skull className="w-3.5 h-3.5 text-rose-400" />
                           <span>Derrota</span>
                         </button>
                       </div>

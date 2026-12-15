@@ -1,6 +1,12 @@
 import { Champion, ChampionClass } from "./champions";
 
-export type MatchOutcome = "first" | "top4" | "loss";
+export type MatchOutcome =
+  | "first"
+  | "second"
+  | "third"
+  | "fourth"
+  | "top4"
+  | "loss";
 
 export interface MatchChampionPick {
   id: string;

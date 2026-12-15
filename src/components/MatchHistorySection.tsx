@@ -20,35 +20,52 @@ interface MatchHistorySectionProps {
   onClearAll: () => void;
 }
 
+type FilterOption = "all" | "first" | "second" | "third" | "fourth" | "loss";
+
 const OUTCOME_META: Record<
   MatchOutcome,
   {
     label: string;
-    shortLabel: string;
     badgeClass: string;
     borderClass: string;
   }
 > = {
   first: {
     label: "1º Lugar",
-    shortLabel: "1º",
     badgeClass:
-      "bg-[#C8AA6E]/20 border-[#C8AA6E]/60 text-[#F9E7BE] shadow-[0_0_14px_rgba(200,170,110,0.2)]",
+      "bg-[#C8AA6E]/20 border-[#C8AA6E]/65 text-[#F9E7BE] shadow-[0_0_14px_rgba(200,170,110,0.2)]",
     borderClass: "border-l-[#C8AA6E]",
+  },
+  second: {
+    label: "2º Lugar",
+    badgeClass: "bg-slate-300/15 border-slate-300/50 text-slate-200",
+    borderClass: "border-l-slate-300",
+  },
+  third: {
+    label: "3º Lugar",
+    badgeClass: "bg-amber-600/20 border-amber-500/55 text-amber-200",
+    borderClass: "border-l-amber-500",
+  },
+  fourth: {
+    label: "4º Lugar",
+    badgeClass: "bg-[#0AC8B9]/15 border-[#0AC8B9]/50 text-[#7CF3E8]",
+    borderClass: "border-l-[#0AC8B9]",
   },
   top4: {
     label: "Top 4",
-    shortLabel: "Top 4",
     badgeClass: "bg-[#0AC8B9]/15 border-[#0AC8B9]/50 text-[#7CF3E8]",
     borderClass: "border-l-[#0AC8B9]",
   },
   loss: {
     label: "Derrota",
-    shortLabel: "Derrota",
     badgeClass: "bg-rose-500/15 border-rose-500/45 text-rose-300",
     borderClass: "border-l-rose-500",
   },
 };
+
+function isPodiumOutcome(outcome: MatchOutcome): boolean {
+  return outcome !== "loss";
+}
 
 function formatMatchDate(iso: string): string {
   try {
@@ -70,37 +87,56 @@ export function MatchHistorySection({
   onDeleteMatch,
   onClearAll,
 }: MatchHistorySectionProps) {
-  const [filter, setFilter] = useState<"all" | MatchOutcome>("all");
+  const [filter, setFilter] = useState<FilterOption>("all");
   const [confirmClear, setConfirmClear] = useState(false);
 
   const stats = useMemo(() => {
     const total = matches.length;
     let first = 0;
-    let top4 = 0;
+    let second = 0;
+    let third = 0;
+    let fourth = 0;
     let loss = 0;
 
     for (const m of matches) {
       if (m.outcome === "first") first++;
-      else if (m.outcome === "top4") top4++;
+      else if (m.outcome === "second") second++;
+      else if (m.outcome === "third") third++;
+      else if (m.outcome === "fourth" || m.outcome === "top4") fourth++;
       else loss++;
     }
 
-    const wins = first + top4;
+    const wins = first + second + third + fourth;
     const winrate = total > 0 ? Math.round((wins / total) * 100) : 0;
     const firstRate = total > 0 ? Math.round((first / total) * 100) : 0;
 
-    // Current streak of Top 4+ wins from the most recent match
     let streak = 0;
     for (const m of matches) {
-      if (m.outcome === "first" || m.outcome === "top4") streak++;
+      if (isPodiumOutcome(m.outcome)) streak++;
       else break;
     }
 
-    return { total, first, top4, loss, wins, winrate, firstRate, streak };
+    return {
+      total,
+      first,
+      second,
+      third,
+      fourth,
+      loss,
+      wins,
+      winrate,
+      firstRate,
+      streak,
+    };
   }, [matches]);
 
   const filteredMatches = useMemo(() => {
     if (filter === "all") return matches;
+    if (filter === "fourth") {
+      return matches.filter(
+        (m) => m.outcome === "fourth" || m.outcome === "top4"
+      );
+    }
     return matches.filter((m) => m.outcome === filter);
   }, [matches, filter]);
 
@@ -117,7 +153,7 @@ export function MatchHistorySection({
               Placar & Histórico do Trio
             </h2>
             <p className="text-xs text-[#8E897E]">
-              Acompanhe as vitórias, Top 4 e derrotas de Kim, Edinho & João Pedro
+              Colocações 1º, 2º, 3º, 4º e derrotas (5º–8º)
             </p>
           </div>
         </div>
@@ -148,8 +184,8 @@ export function MatchHistorySection({
             )}
           </span>
 
-          {matches.length > 0 && (
-            confirmClear ? (
+          {matches.length > 0 &&
+            (confirmClear ? (
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -178,15 +214,14 @@ export function MatchHistorySection({
                 <Trash2 className="w-3 h-3" />
                 <span>Limpar</span>
               </button>
-            )
-          )}
+            ))}
         </div>
       </div>
 
-      {/* Scoreboard KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="rounded-xl border border-white/10 bg-[#060A14]/90 p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.16em] text-[#8E897E] font-semibold">
+      {/* Placement Scoreboard Grid (1º, 2º, 3º, 4º, Derrota) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        <div className="rounded-xl border border-white/10 bg-[#060A14]/90 p-3">
+          <p className="text-[10px] uppercase tracking-[0.14em] text-[#8E897E] font-semibold">
             Partidas
           </p>
           <p className="mt-1 font-[family-name:var(--font-cinzel)] text-2xl font-extrabold text-[#F0E6D2]">
@@ -194,8 +229,8 @@ export function MatchHistorySection({
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#C8AA6E]/35 bg-[#C8AA6E]/[0.07] p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.16em] text-[#C8AA6E] font-semibold flex items-center gap-1">
+        <div className="rounded-xl border border-[#C8AA6E]/40 bg-[#C8AA6E]/[0.08] p-3">
+          <p className="text-[10px] uppercase tracking-[0.14em] text-[#C8AA6E] font-semibold flex items-center gap-1">
             <Trophy className="w-3 h-3" /> 1º Lugar
           </p>
           <p className="mt-1 font-[family-name:var(--font-cinzel)] text-2xl font-extrabold text-[#F9E7BE]">
@@ -203,17 +238,35 @@ export function MatchHistorySection({
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#0AC8B9]/30 bg-[#0AC8B9]/[0.06] p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.16em] text-[#0AC8B9] font-semibold flex items-center gap-1">
-            <Award className="w-3 h-3" /> Top 4
+        <div className="rounded-xl border border-slate-300/30 bg-slate-300/[0.06] p-3">
+          <p className="text-[10px] uppercase tracking-[0.14em] text-slate-300 font-semibold flex items-center gap-1">
+            <Award className="w-3 h-3" /> 2º Lugar
           </p>
-          <p className="mt-1 font-[family-name:var(--font-cinzel)] text-2xl font-extrabold text-[#7CF3E8]">
-            {stats.top4}
+          <p className="mt-1 font-[family-name:var(--font-cinzel)] text-2xl font-extrabold text-slate-100">
+            {stats.second}
           </p>
         </div>
 
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.06] p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.16em] text-rose-400 font-semibold flex items-center gap-1">
+        <div className="rounded-xl border border-amber-600/35 bg-amber-600/[0.07] p-3">
+          <p className="text-[10px] uppercase tracking-[0.14em] text-amber-400 font-semibold flex items-center gap-1">
+            <Award className="w-3 h-3" /> 3º Lugar
+          </p>
+          <p className="mt-1 font-[family-name:var(--font-cinzel)] text-2xl font-extrabold text-amber-200">
+            {stats.third}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-[#0AC8B9]/30 bg-[#0AC8B9]/[0.06] p-3">
+          <p className="text-[10px] uppercase tracking-[0.14em] text-[#0AC8B9] font-semibold flex items-center gap-1">
+            <Award className="w-3 h-3" /> 4º Lugar
+          </p>
+          <p className="mt-1 font-[family-name:var(--font-cinzel)] text-2xl font-extrabold text-[#7CF3E8]">
+            {stats.fourth}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.06] p-3">
+          <p className="text-[10px] uppercase tracking-[0.14em] text-rose-400 font-semibold flex items-center gap-1">
             <Skull className="w-3 h-3" /> Derrotas
           </p>
           <p className="mt-1 font-[family-name:var(--font-cinzel)] text-2xl font-extrabold text-rose-300">
@@ -221,29 +274,17 @@ export function MatchHistorySection({
           </p>
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-[#060A14]/90 p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.16em] text-[#8E897E] font-semibold">
-            Winrate (Top 4+)
+        <div className="col-span-2 sm:col-span-2 lg:col-span-1 rounded-xl border border-white/10 bg-[#060A14]/90 p-3">
+          <p className="text-[10px] uppercase tracking-[0.14em] text-[#8E897E] font-semibold flex items-center gap-1">
+            <Flame className="w-3 h-3 text-amber-400" /> Top 4
           </p>
           <p className="mt-1 font-[family-name:var(--font-cinzel)] text-2xl font-extrabold text-[#F0E6D2]">
             {stats.winrate}%
           </p>
         </div>
-
-        <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.05] p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.16em] text-amber-400 font-semibold flex items-center gap-1">
-            <Flame className="w-3 h-3" /> Sequência
-          </p>
-          <p className="mt-1 font-[family-name:var(--font-cinzel)] text-2xl font-extrabold text-amber-200">
-            {stats.streak}
-            <span className="text-xs font-sans font-normal text-[#8E897E] ml-1">
-              {stats.streak === 1 ? "vitória" : "vitórias"}
-            </span>
-          </p>
-        </div>
       </div>
 
-      {/* Segmented Winrate Distribution Bar */}
+      {/* Segmented Distribution Bar */}
       {stats.total > 0 && (
         <div className="space-y-1.5">
           <div className="h-2.5 w-full rounded-full overflow-hidden bg-white/5 flex">
@@ -251,31 +292,48 @@ export function MatchHistorySection({
               <div
                 style={{ width: `${(stats.first / stats.total) * 100}%` }}
                 className="bg-gradient-to-r from-[#A68240] to-[#E6C886] transition-all duration-500"
-                title={`1º Lugar: ${stats.first} (${stats.firstRate}%)`}
+                title={`1º Lugar: ${stats.first}`}
               />
             )}
-            {stats.top4 > 0 && (
+            {stats.second > 0 && (
               <div
-                style={{ width: `${(stats.top4 / stats.total) * 100}%` }}
+                style={{ width: `${(stats.second / stats.total) * 100}%` }}
+                className="bg-slate-300 transition-all duration-500"
+                title={`2º Lugar: ${stats.second}`}
+              />
+            )}
+            {stats.third > 0 && (
+              <div
+                style={{ width: `${(stats.third / stats.total) * 100}%` }}
+                className="bg-amber-500 transition-all duration-500"
+                title={`3º Lugar: ${stats.third}`}
+              />
+            )}
+            {stats.fourth > 0 && (
+              <div
+                style={{ width: `${(stats.fourth / stats.total) * 100}%` }}
                 className="bg-[#0AC8B9] transition-all duration-500"
-                title={`Top 4: ${stats.top4}`}
+                title={`4º Lugar: ${stats.fourth}`}
               />
             )}
             {stats.loss > 0 && (
               <div
                 style={{ width: `${(stats.loss / stats.total) * 100}%` }}
                 className="bg-rose-500/80 transition-all duration-500"
-                title={`Derrotas: ${stats.loss}`}
+                title={`Derrotas (5º–8º): ${stats.loss}`}
               />
             )}
           </div>
-          <div className="flex items-center justify-between text-[11px] text-[#8E897E]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E897E]">
             <span>
               Taxa de 1º Lugar:{" "}
               <strong className="text-[#E6C886]">{stats.firstRate}%</strong>
+              {" · "}
+              Sequência no Top 4:{" "}
+              <strong className="text-amber-300">{stats.streak}</strong>
             </span>
             <span>
-              Total no pódio (1º + Top 4):{" "}
+              Total no Top 4:{" "}
               <strong className="text-[#0AC8B9]">
                 {stats.wins}/{stats.total}
               </strong>
@@ -286,13 +344,15 @@ export function MatchHistorySection({
 
       {/* Filter Tabs */}
       {matches.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
           {(
             [
               { id: "all", label: `Todas (${stats.total})` },
-              { id: "first", label: `🏆 1º Lugar (${stats.first})` },
-              { id: "top4", label: `⚔️ Top 4 (${stats.top4})` },
-              { id: "loss", label: `💀 Derrotas (${stats.loss})` },
+              { id: "first", label: `1º (${stats.first})` },
+              { id: "second", label: `2º (${stats.second})` },
+              { id: "third", label: `3º (${stats.third})` },
+              { id: "fourth", label: `4º (${stats.fourth})` },
+              { id: "loss", label: `Derrotas (${stats.loss})` },
             ] as const
           ).map((tab) => (
             <button
@@ -319,21 +379,23 @@ export function MatchHistorySection({
             Nenhuma partida registrada ainda
           </p>
           <p className="mt-1 text-xs text-[#7E7A70] max-w-md mx-auto">
-            Sorteie os 3 campeões acima e use os botões{" "}
-            <span className="text-[#E6C886] font-semibold">1º Lugar</span>,{" "}
-            <span className="text-[#0AC8B9] font-semibold">Top 4</span> ou{" "}
+            Sorteie os 3 campeões acima e marque{" "}
+            <span className="text-[#E6C886] font-semibold">1º</span>,{" "}
+            <span className="text-slate-200 font-semibold">2º</span>,{" "}
+            <span className="text-amber-300 font-semibold">3º</span>,{" "}
+            <span className="text-[#0AC8B9] font-semibold">4º</span> ou{" "}
             <span className="text-rose-300 font-semibold">Derrota</span> para
-            montar o placar do trio!
+            montar o placar!
           </p>
         </div>
       ) : filteredMatches.length === 0 ? (
         <div className="rounded-xl border border-white/10 bg-[#060A14]/60 py-8 text-center text-xs text-[#8E897E]">
-          Nenhuma partida encontrada nesse filtro.
+          Nenhuma partida encontrada nessa colocação.
         </div>
       ) : (
         <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
           {filteredMatches.map((match) => {
-            const meta = OUTCOME_META[match.outcome];
+            const meta = OUTCOME_META[match.outcome] || OUTCOME_META.loss;
             return (
               <div
                 key={match.id}
@@ -347,7 +409,10 @@ export function MatchHistorySection({
                     {match.outcome === "first" && (
                       <Trophy className="w-3.5 h-3.5" />
                     )}
-                    {match.outcome === "top4" && (
+                    {(match.outcome === "second" ||
+                      match.outcome === "third" ||
+                      match.outcome === "fourth" ||
+                      match.outcome === "top4") && (
                       <Award className="w-3.5 h-3.5" />
                     )}
                     {match.outcome === "loss" && (
