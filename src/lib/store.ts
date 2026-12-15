@@ -88,8 +88,13 @@ async function redisGet<T>(key: string): Promise<T | null> {
   const cfg = getRedisConfig();
   if (!cfg) return null;
 
-  const res = await fetch(`${cfg.url}/get/${encodeURIComponent(key)}`, {
-    headers: { Authorization: `Bearer ${cfg.token}` },
+  const res = await fetch(cfg.url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(["GET", key]),
     cache: "no-store",
   });
 
@@ -99,20 +104,26 @@ async function redisGet<T>(key: string): Promise<T | null> {
 
   const data = (await res.json()) as { result: string | null };
   if (!data.result) return null;
-  return JSON.parse(data.result) as T;
+
+  let parsed: unknown = JSON.parse(data.result);
+  // Handle any previously double-stringified value safely
+  if (typeof parsed === "string") {
+    parsed = JSON.parse(parsed);
+  }
+  return parsed as T;
 }
 
 async function redisSet<T>(key: string, value: T): Promise<void> {
   const cfg = getRedisConfig();
   if (!cfg) return;
 
-  const res = await fetch(`${cfg.url}/set/${encodeURIComponent(key)}`, {
+  const res = await fetch(cfg.url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${cfg.token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(JSON.stringify(value)),
+    body: JSON.stringify(["SET", key, JSON.stringify(value)]),
     cache: "no-store",
   });
 

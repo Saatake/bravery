@@ -322,15 +322,52 @@ export function ArenaApp() {
           mode: "cloud" | "local";
           state: LiveRoomState | null;
         };
-        if (sData.mode === "cloud" && sData.state) {
+        if (
+          sData.mode === "cloud" &&
+          sData.state &&
+          typeof sData.state === "object"
+        ) {
           lastSeenUpdatedAtRef.current = sData.state.updatedAt || 0;
           lastSeenSpinEventIdRef.current =
             sData.state.lastSpinEvent?.eventId || null;
           lastSeenMatchesAtRef.current = sData.state.matchesUpdatedAt || 0;
           lastSeenFiltersAtRef.current = sData.state.filtersUpdatedAt || 0;
-          setCurrentChamps(sData.state.currentChamps);
-          setHistory(sData.state.history);
-          setRerolls(sData.state.rerolls);
+          if (sData.state.currentChamps) {
+            setCurrentChamps({
+              kim: sData.state.currentChamps.kim ?? null,
+              edinho: sData.state.currentChamps.edinho ?? null,
+              joao: sData.state.currentChamps.joao ?? null,
+            });
+          }
+          if (sData.state.history) {
+            setHistory({
+              kim: Array.isArray(sData.state.history.kim)
+                ? sData.state.history.kim
+                : [],
+              edinho: Array.isArray(sData.state.history.edinho)
+                ? sData.state.history.edinho
+                : [],
+              joao: Array.isArray(sData.state.history.joao)
+                ? sData.state.history.joao
+                : [],
+            });
+          }
+          if (sData.state.rerolls) {
+            setRerolls({
+              kim:
+                typeof sData.state.rerolls.kim === "number"
+                  ? sData.state.rerolls.kim
+                  : DEFAULT_REROLLS,
+              edinho:
+                typeof sData.state.rerolls.edinho === "number"
+                  ? sData.state.rerolls.edinho
+                  : DEFAULT_REROLLS,
+              joao:
+                typeof sData.state.rerolls.joao === "number"
+                  ? sData.state.rerolls.joao
+                  : DEFAULT_REROLLS,
+            });
+          }
           setFocusedPlayerId(sData.state.focusedPlayerId ?? null);
         }
       }
@@ -824,7 +861,7 @@ export function ArenaApp() {
           state: LiveRoomState | null;
         };
         const remote = data.state;
-        if (!remote || cancelled) return;
+        if (!remote || typeof remote !== "object" || cancelled) return;
 
         // Refresh scoreboard/history if another friend updated matches
         if (
@@ -954,9 +991,40 @@ export function ArenaApp() {
           }
         } else {
           // Non-spin update (e.g. cleared table)
-          setCurrentChamps(remote.currentChamps);
-          setHistory(remote.history);
-          setRerolls(remote.rerolls);
+          if (remote.currentChamps) {
+            setCurrentChamps({
+              kim: remote.currentChamps.kim ?? null,
+              edinho: remote.currentChamps.edinho ?? null,
+              joao: remote.currentChamps.joao ?? null,
+            });
+          }
+          if (remote.history) {
+            setHistory({
+              kim: Array.isArray(remote.history.kim) ? remote.history.kim : [],
+              edinho: Array.isArray(remote.history.edinho)
+                ? remote.history.edinho
+                : [],
+              joao: Array.isArray(remote.history.joao)
+                ? remote.history.joao
+                : [],
+            });
+          }
+          if (remote.rerolls) {
+            setRerolls({
+              kim:
+                typeof remote.rerolls.kim === "number"
+                  ? remote.rerolls.kim
+                  : DEFAULT_REROLLS,
+              edinho:
+                typeof remote.rerolls.edinho === "number"
+                  ? remote.rerolls.edinho
+                  : DEFAULT_REROLLS,
+              joao:
+                typeof remote.rerolls.joao === "number"
+                  ? remote.rerolls.joao
+                  : DEFAULT_REROLLS,
+            });
+          }
           setFocusedPlayerId(remote.focusedPlayerId ?? null);
         }
       } catch {
