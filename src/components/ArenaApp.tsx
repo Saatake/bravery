@@ -24,7 +24,13 @@ import {
   CLASS_LABEL_MAP,
 } from "@/lib/champions";
 import { soundEngine } from "@/lib/sound";
-import { MatchOutcome, MatchRecord } from "@/lib/store";
+import {
+  LiveRoomState,
+  LiveSpinEvent,
+  MatchOutcome,
+  MatchRecord,
+  PlayerId,
+} from "@/lib/store";
 import { LoginGate } from "./LoginGate";
 import {
   PlayerConfig,
@@ -63,8 +69,6 @@ const PLAYERS: PlayerConfig[] = [
     textAccent: "text-[#F43F5E]",
   },
 ];
-
-type PlayerId = PlayerConfig["id"];
 
 const FILTERS_STORAGE_KEY = "lol-arena-filters-v1";
 const MATCHES_STORAGE_KEY = "lol-arena-matches-v1";
@@ -176,6 +180,46 @@ export function ArenaApp() {
   } | null>(null);
 
   const jobCounterRef = useRef(1);
+  const clientIdRef = useRef("client");
+  const lastSeenUpdatedAtRef = useRef(0);
+  const lastSeenSpinEventIdRef = useRef<string | null>(null);
+  const lastSeenMatchesAtRef = useRef(0);
+  const lastSeenFiltersAtRef = useRef(0);
+  const skipNextFilterSyncRef = useRef(false);
+
+  useEffect(() => {
+    clientIdRef.current = `c-${Math.random().toString(36).slice(2, 9)}-${Date.now().toString(36)}`;
+  }, []);
+
+  const pushRoomState = useCallback(
+    async (partial: Partial<LiveRoomState>) => {
+      if (storageMode !== "cloud") return;
+      try {
+        const res = await fetch("/api/state", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...partial,
+            senderId: clientIdRef.current,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            state?: LiveRoomState;
+          };
+          if (data.state?.updatedAt) {
+            lastSeenUpdatedAtRef.current = Math.max(
+              lastSeenUpdatedAtRef.current,
+              data.state.updatedAt
+            );
+          }
+        }
+      } catch {
+        // Ignore transient sync errors
+      }
+    },
+    [storageMode]
+  );
 
   // Helper to read localStorage safely
   const readLocalMatches = useCallback((): MatchRecord[] => {
@@ -208,10 +252,11 @@ export function ArenaApp() {
     setLoadError(null);
 
     try {
-      const [champsRes, matchesRes, filtersRes] = await Promise.all([
+      const [champsRes, matchesRes, filtersRes, stateRes] = await Promise.all([
         fetch("/api/champions"),
         fetch("/api/matches"),
         fetch("/api/filters"),
+        fetch("/api/state"),
       ]);
 
       if (champsRes.status === 401) {
@@ -255,6 +300,7 @@ export function ArenaApp() {
           } | null;
         };
         if (fData.mode === "cloud" && fData.filters) {
+          skipNextFilterSyncRef.current = true;
           setExcludedClasses(fData.filters.excludedClasses || []);
           setExcludedChampionIds(fData.filters.excludedChampionIds || []);
         } else {
@@ -268,6 +314,25 @@ export function ArenaApp() {
         if (localF?.excludedClasses) setExcludedClasses(localF.excludedClasses);
         if (localF?.excludedChampionIds)
           setExcludedChampionIds(localF.excludedChampionIds);
+      }
+
+      // Hydrate live room state (current trio on board)
+      if (stateRes.ok) {
+        const sData = (await stateRes.json()) as {
+          mode: "cloud" | "local";
+          state: LiveRoomState | null;
+        };
+        if (sData.mode === "cloud" && sData.state) {
+          lastSeenUpdatedAtRef.current = sData.state.updatedAt || 0;
+          lastSeenSpinEventIdRef.current =
+            sData.state.lastSpinEvent?.eventId || null;
+          lastSeenMatchesAtRef.current = sData.state.matchesUpdatedAt || 0;
+          lastSeenFiltersAtRef.current = sData.state.filtersUpdatedAt || 0;
+          setCurrentChamps(sData.state.currentChamps);
+          setHistory(sData.state.history);
+          setRerolls(sData.state.rerolls);
+          setFocusedPlayerId(sData.state.focusedPlayerId ?? null);
+        }
       }
 
       setFiltersHydrated(true);
@@ -293,11 +358,21 @@ export function ArenaApp() {
     }
 
     if (storageMode === "cloud") {
+      if (skipNextFilterSyncRef.current) {
+        skipNextFilterSyncRef.current = false;
+        return;
+      }
       fetch("/api/filters", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ excludedClasses, excludedChampionIds }),
-      }).catch(() => {});
+      })
+        .then(() => {
+          const now = Date.now();
+          lastSeenFiltersAtRef.current = now;
+          pushRoomState({ filtersUpdatedAt: now });
+        })
+        .catch(() => {});
     }
   }, [
     excludedClasses,
@@ -305,6 +380,7 @@ export function ArenaApp() {
     filtersHydrated,
     authStatus,
     storageMode,
+    pushRoomState,
   ]);
 
   // Initial session check
@@ -399,18 +475,50 @@ export function ArenaApp() {
       },
     };
 
-    setFocusedPlayerId(null);
-    setSavedComboKey(null);
-    setMatchNote("");
-    setHistory({ kim: [], edinho: [], joao: [] });
-    setRerolls({
+    const nextHistory: Record<PlayerId, Champion[]> = {
+      kim: [],
+      edinho: [],
+      joao: [],
+    };
+    const nextRerolls: Record<PlayerId, number> = {
       kim: DEFAULT_REROLLS,
       edinho: DEFAULT_REROLLS,
       joao: DEFAULT_REROLLS,
-    });
+    };
+    const eventId = `${clientIdRef.current}-${Date.now()}`;
+    lastSeenSpinEventIdRef.current = eventId;
+
+    setFocusedPlayerId(null);
+    setSavedComboKey(null);
+    setMatchNote("");
+    setHistory(nextHistory);
+    setRerolls(nextRerolls);
     setSpinJobs(newJobs);
     setSpinning({ kim: true, edinho: true, joao: true });
-  }, [anySpinning, availableChampions, showTempWarning]);
+
+    const spinEvent: LiveSpinEvent = {
+      eventId,
+      senderId: clientIdRef.current,
+      type: "all",
+      winners: {
+        kim: picked[0],
+        edinho: picked[1],
+        joao: picked[2],
+      },
+    };
+
+    pushRoomState({
+      currentChamps: {
+        kim: picked[0],
+        edinho: picked[1],
+        joao: picked[2],
+      },
+      history: nextHistory,
+      rerolls: nextRerolls,
+      focusedPlayerId: null,
+      lastSpinEvent: spinEvent,
+    });
+  }, [anySpinning, availableChampions, pushRoomState, showTempWarning]);
 
   // Roll ONLY ONE player (Kim, Edinho, or João Pedro)
   const triggerSingleRoll = useCallback(
@@ -459,24 +567,49 @@ export function ArenaApp() {
 
       setSavedComboKey(null);
 
+      const nextHistory: Record<PlayerId, Champion[]> =
+        isReroll && selfCurrent
+          ? { ...history, [playerId]: [...history[playerId], selfCurrent] }
+          : history;
+      const nextRerolls: Record<PlayerId, number> =
+        isReroll && selfCurrent
+          ? { ...rerolls, [playerId]: Math.max(0, rerolls[playerId] - 1) }
+          : rerolls;
+      const nextFocus = isReroll ? focusedPlayerId : playerId;
+      const eventId = `${clientIdRef.current}-${Date.now()}`;
+      lastSeenSpinEventIdRef.current = eventId;
+
       if (isReroll && selfCurrent) {
-        setHistory((prev) => ({
-          ...prev,
-          [playerId]: [...prev[playerId], selfCurrent],
-        }));
-        setRerolls((prev) => ({
-          ...prev,
-          [playerId]: Math.max(0, prev[playerId] - 1),
-        }));
+        setHistory(nextHistory);
+        setRerolls(nextRerolls);
       }
 
       setSpinJobs((prev) => ({ ...prev, [playerId]: job }));
       setSpinning((prev) => ({ ...prev, [playerId]: true }));
+
+      const spinEvent: LiveSpinEvent = {
+        eventId,
+        senderId: clientIdRef.current,
+        type: "solo",
+        playerId,
+        winners: { [playerId]: winner },
+      };
+
+      pushRoomState({
+        currentChamps: { ...currentChamps, [playerId]: winner },
+        history: nextHistory,
+        rerolls: nextRerolls,
+        focusedPlayerId: nextFocus,
+        lastSpinEvent: spinEvent,
+      });
     },
     [
       availableChampions,
       currentChamps,
+      focusedPlayerId,
       history,
+      pushRoomState,
+      rerolls,
       showTempWarning,
       spinJobs,
       spinning,
@@ -561,6 +694,9 @@ export function ArenaApp() {
           };
           if (data.mode === "cloud" && Array.isArray(data.matches)) {
             setMatches(data.matches);
+            const now = Date.now();
+            lastSeenMatchesAtRef.current = now;
+            pushRoomState({ matchesUpdatedAt: now });
           } else {
             setMatches((prev) => {
               const updated = [record, ...prev].slice(0, 150);
@@ -582,33 +718,46 @@ export function ArenaApp() {
         setSavingMatch(false);
       }
     },
-    [currentChamps, currentComboKey, matchNote, savingMatch, showTempWarning]
+    [
+      currentChamps,
+      currentComboKey,
+      matchNote,
+      pushRoomState,
+      savingMatch,
+      showTempWarning,
+    ]
   );
 
-  const handleDeleteMatch = useCallback(async (id: string) => {
-    setMatches((prev) => {
-      const updated = prev.filter((m) => m.id !== id);
-      try {
-        localStorage.setItem(MATCHES_STORAGE_KEY, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-
-    try {
-      const res = await fetch(`/api/matches?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
+  const handleDeleteMatch = useCallback(
+    async (id: string) => {
+      setMatches((prev) => {
+        const updated = prev.filter((m) => m.id !== id);
+        try {
+          localStorage.setItem(MATCHES_STORAGE_KEY, JSON.stringify(updated));
+        } catch {}
+        return updated;
       });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          mode: "cloud" | "local";
-          matches?: MatchRecord[];
-        };
-        if (data.mode === "cloud" && Array.isArray(data.matches)) {
-          setMatches(data.matches);
+
+      try {
+        const res = await fetch(`/api/matches?id=${encodeURIComponent(id)}`, {
+          method: "DELETE",
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            mode: "cloud" | "local";
+            matches?: MatchRecord[];
+          };
+          if (data.mode === "cloud" && Array.isArray(data.matches)) {
+            setMatches(data.matches);
+            const now = Date.now();
+            lastSeenMatchesAtRef.current = now;
+            pushRoomState({ matchesUpdatedAt: now });
+          }
         }
-      }
-    } catch {}
-  }, []);
+      } catch {}
+    },
+    [pushRoomState]
+  );
 
   const handleClearAllMatches = useCallback(async () => {
     setMatches([]);
@@ -617,24 +766,210 @@ export function ArenaApp() {
     } catch {}
 
     try {
-      await fetch("/api/matches?clear=1", { method: "DELETE" });
+      const res = await fetch("/api/matches?clear=1", { method: "DELETE" });
+      if (res.ok && storageMode === "cloud") {
+        const now = Date.now();
+        lastSeenMatchesAtRef.current = now;
+        pushRoomState({ matchesUpdatedAt: now });
+      }
     } catch {}
-  }, []);
+  }, [pushRoomState, storageMode]);
 
   const handleNewMatch = useCallback(() => {
     if (anySpinning) return;
-    setFocusedPlayerId(null);
-    setCurrentChamps({ kim: null, edinho: null, joao: null });
-    setHistory({ kim: [], edinho: [], joao: [] });
-    setRerolls({
+    const emptyChamps: Record<PlayerId, Champion | null> = {
+      kim: null,
+      edinho: null,
+      joao: null,
+    };
+    const emptyHistory: Record<PlayerId, Champion[]> = {
+      kim: [],
+      edinho: [],
+      joao: [],
+    };
+    const resetRerolls: Record<PlayerId, number> = {
       kim: DEFAULT_REROLLS,
       edinho: DEFAULT_REROLLS,
       joao: DEFAULT_REROLLS,
-    });
+    };
     setFocusedPlayerId(null);
+    setCurrentChamps(emptyChamps);
+    setHistory(emptyHistory);
+    setRerolls(resetRerolls);
     setSavedComboKey(null);
     setMatchNote("");
-  }, [anySpinning]);
+    pushRoomState({
+      currentChamps: emptyChamps,
+      history: emptyHistory,
+      rerolls: resetRerolls,
+      focusedPlayerId: null,
+      lastSpinEvent: null,
+    });
+  }, [anySpinning, pushRoomState]);
+
+  // Real-time room polling so Kim, Edinho & João Pedro see rolls simultaneously!
+  useEffect(() => {
+    if (authStatus !== "authenticated" || storageMode !== "cloud") return;
+    if (champions.length === 0) return;
+
+    let cancelled = false;
+
+    const poll = async () => {
+      if (cancelled || document.hidden) return;
+      try {
+        const res = await fetch("/api/state", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          mode: "cloud" | "local";
+          state: LiveRoomState | null;
+        };
+        const remote = data.state;
+        if (!remote || cancelled) return;
+
+        // Refresh scoreboard/history if another friend updated matches
+        if (
+          remote.matchesUpdatedAt &&
+          remote.matchesUpdatedAt > lastSeenMatchesAtRef.current
+        ) {
+          lastSeenMatchesAtRef.current = remote.matchesUpdatedAt;
+          fetch("/api/matches", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((mData: { matches?: MatchRecord[] } | null) => {
+              if (!cancelled && Array.isArray(mData?.matches)) {
+                setMatches(mData.matches);
+              }
+            })
+            .catch(() => {});
+        }
+
+        // Refresh banlist if another friend changed filters
+        if (
+          remote.filtersUpdatedAt &&
+          remote.filtersUpdatedAt > lastSeenFiltersAtRef.current
+        ) {
+          lastSeenFiltersAtRef.current = remote.filtersUpdatedAt;
+          fetch("/api/filters", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then(
+              (
+                fData: {
+                  filters?: {
+                    excludedClasses: ChampionClass[];
+                    excludedChampionIds: string[];
+                  } | null;
+                } | null
+              ) => {
+                if (!cancelled && fData?.filters) {
+                  skipNextFilterSyncRef.current = true;
+                  setExcludedClasses(fData.filters.excludedClasses || []);
+                  setExcludedChampionIds(
+                    fData.filters.excludedChampionIds || []
+                  );
+                }
+              }
+            )
+            .catch(() => {});
+        }
+
+        // Ignore board updates we sent ourselves
+        if (
+          remote.updatedAt <= lastSeenUpdatedAtRef.current ||
+          remote.senderId === clientIdRef.current
+        ) {
+          return;
+        }
+        lastSeenUpdatedAtRef.current = remote.updatedAt;
+
+        const spinEvt = remote.lastSpinEvent;
+        if (
+          spinEvt &&
+          spinEvt.eventId !== lastSeenSpinEventIdRef.current &&
+          spinEvt.senderId !== clientIdRef.current
+        ) {
+          lastSeenSpinEventIdRef.current = spinEvt.eventId;
+          const pool =
+            availableChampions.length > 0 ? availableChampions : champions;
+
+          setHistory(remote.history);
+          setRerolls(remote.rerolls);
+          setFocusedPlayerId(remote.focusedPlayerId ?? null);
+          setSavedComboKey(null);
+          soundEngine.playRollStart();
+
+          if (
+            spinEvt.type === "all" &&
+            spinEvt.winners.kim &&
+            spinEvt.winners.edinho &&
+            spinEvt.winners.joao
+          ) {
+            setSpinJobs({
+              kim: {
+                id: jobCounterRef.current++,
+                strip: buildRouletteStrip(pool, spinEvt.winners.kim, 30, 26),
+                targetIndex: 26,
+                winner: spinEvt.winners.kim,
+                durationMs: 2500,
+              },
+              edinho: {
+                id: jobCounterRef.current++,
+                strip: buildRouletteStrip(pool, spinEvt.winners.edinho, 36, 32),
+                targetIndex: 32,
+                winner: spinEvt.winners.edinho,
+                durationMs: 3350,
+              },
+              joao: {
+                id: jobCounterRef.current++,
+                strip: buildRouletteStrip(pool, spinEvt.winners.joao, 42, 38),
+                targetIndex: 38,
+                winner: spinEvt.winners.joao,
+                durationMs: 4200,
+              },
+            });
+            setSpinning({ kim: true, edinho: true, joao: true });
+          } else if (
+            spinEvt.type === "solo" &&
+            spinEvt.playerId &&
+            spinEvt.winners[spinEvt.playerId]
+          ) {
+            const pid = spinEvt.playerId;
+            const w = spinEvt.winners[pid]!;
+            // Sync the other 2 players' champs immediately, animate only pid
+            setCurrentChamps((prev) => ({
+              ...remote.currentChamps,
+              [pid]: prev[pid],
+            }));
+            setSpinJobs((prev) => ({
+              ...prev,
+              [pid]: {
+                id: jobCounterRef.current++,
+                strip: buildRouletteStrip(pool, w, 32, 28),
+                targetIndex: 28,
+                winner: w,
+                durationMs: 2800,
+              },
+            }));
+            setSpinning((prev) => ({ ...prev, [pid]: true }));
+          } else {
+            setCurrentChamps(remote.currentChamps);
+          }
+        } else {
+          // Non-spin update (e.g. cleared table)
+          setCurrentChamps(remote.currentChamps);
+          setHistory(remote.history);
+          setRerolls(remote.rerolls);
+          setFocusedPlayerId(remote.focusedPlayerId ?? null);
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    const interval = setInterval(poll, 2500);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [authStatus, availableChampions, champions, storageMode]);
 
   const handleToggleSound = useCallback(() => {
     setSoundOn((prev) => {
@@ -711,13 +1046,24 @@ export function ArenaApp() {
       {/* Clean Minimal Top Bar */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#060911]/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setFocusedPlayerId(null)}
-            className="font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-bold tracking-[0.2em] text-[#E8D2A0] hover:text-[#FFFDF7] transition cursor-pointer"
-          >
-            ARENA
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setFocusedPlayerId(null)}
+              className="font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-bold tracking-[0.2em] text-[#E8D2A0] hover:text-[#FFFDF7] transition cursor-pointer"
+            >
+              ARENA
+            </button>
+            {storageMode === "cloud" && (
+              <span
+                title="Sala sincronizada em tempo real entre vocês 3"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400/90"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Ao vivo</span>
+              </span>
+            )}
+          </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
