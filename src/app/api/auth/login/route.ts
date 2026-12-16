@@ -3,7 +3,7 @@ import {
   AUTH_COOKIE_NAME,
   createSessionToken,
   verifyPassword,
-} from "@/lib/auth";
+} from "@/shared/lib/auth";
 
 export async function POST(request: Request) {
   try {

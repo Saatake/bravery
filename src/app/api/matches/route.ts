@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
-import {
-  getCloudMatches,
-  isCloudStorageEnabled,
-  MatchRecord,
-  saveCloudMatches,
-} from "@/lib/store";
+import { MatchRecord } from "@/entities/match";
+import { getCloudMatches, saveCloudMatches } from "@/entities/match/api/server";
+import { isCloudStorageEnabled } from "@/shared/api/redis";
+import { isAuthenticated } from "@/shared/lib/auth";
 
 export async function GET() {
   if (!(await isAuthenticated())) {

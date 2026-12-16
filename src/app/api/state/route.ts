@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { LiveRoomState } from "@/entities/room";
 import {
   getCloudRoomState,
-  isCloudStorageEnabled,
-  LiveRoomState,
   saveCloudRoomState,
-} from "@/lib/store";
+} from "@/entities/room/api/server";
+import { isCloudStorageEnabled } from "@/shared/api/redis";
+import { isAuthenticated } from "@/shared/lib/auth";
 
 export async function GET() {
   if (!(await isAuthenticated())) {

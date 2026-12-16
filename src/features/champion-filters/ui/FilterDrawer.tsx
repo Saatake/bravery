@@ -12,13 +12,13 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { ArenaChallenge } from "@/entities/challenge";
 import {
-  ArenaChallenge,
   Champion,
   CHAMPION_CLASSES,
   ChampionClass,
   CLASS_LABEL_MAP,
-} from "@/lib/champions";
+} from "@/entities/champion";
 
 interface FilterDrawerProps {
   open: boolean;

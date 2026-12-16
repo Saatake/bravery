@@ -1,0 +1,165 @@
+"use client";
+
+import { Loader2, ShieldAlert } from "lucide-react";
+import { SplashPreviewModal } from "@/entities/champion";
+import { LoginGate } from "@/features/auth";
+import { ChallengeBanner } from "@/features/challenge-mode";
+import { ActiveBanlistBar, FilterDrawer } from "@/features/champion-filters";
+import { MatchRecorderBar } from "@/features/record-match";
+import { CommandBar } from "@/features/roulette";
+import { ArenaHeader } from "@/widgets/arena-header";
+import { ArenaStage } from "@/widgets/arena-stage";
+import { MatchHistorySection } from "@/widgets/match-history";
+import { useArenaRoom } from "../model/useArenaRoom";
+
+export function ArenaPage() {
+  const room = useArenaRoom();
+
+  if (room.authStatus === "checking") {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-[#C8AA6E]">
+          <Loader2 className="w-8 h-8 animate-spin" />
+          <p className="font-[family-name:var(--font-cinzel)] text-sm tracking-widest uppercase">
+            Carregando Arena...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (room.authStatus === "unauthenticated") {
+    return <LoginGate onSuccess={room.handleLoginSuccess} />;
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <ArenaHeader
+        storageMode={room.storageMode}
+        activeChallenge={room.activeChallenge}
+        anySpinning={room.anySpinning}
+        totalExcludedFilters={room.totalExcludedFilters}
+        availableCount={room.availableChampions.length}
+        soundOn={room.soundOn}
+        onResetFocus={() => room.setFocusedPlayerId(null)}
+        onToggleChallenge={room.handleToggleChallengeMode}
+        onOpenFilters={() => room.setDrawerOpen(true)}
+        onToggleSound={room.handleToggleSound}
+        onNewMatch={room.handleNewMatch}
+        onLogout={room.handleLogout}
+      />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+        {room.loadingChamps && (
+          <div className="flex items-center justify-center py-20 gap-3 text-[#C8AA6E]">
+            <Loader2 className="w-6 h-6 animate-spin" />
+            <span className="text-sm font-medium">
+              Buscando campeões atualizados da Riot...
+            </span>
+          </div>
+        )}
+
+        {room.loadError && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-center text-sm text-rose-200">
+            {room.loadError}
+          </div>
+        )}
+
+        {!room.loadingChamps && !room.loadError && (
+          <>
+            <CommandBar
+              anySpinning={room.anySpinning}
+              spinning={room.spinning}
+              availableCount={room.availableChampions.length}
+              focusedPlayerId={room.focusedPlayerId}
+              onRollAll={room.handleRollAll}
+              onRollSolo={room.handleRollSolo}
+            />
+
+            {room.activeChallenge && (
+              <ChallengeBanner
+                challenge={room.activeChallenge}
+                availableCount={room.availableChampions.length}
+                disabled={room.anySpinning}
+                onShuffle={room.handleShuffleChallenge}
+                onDisable={room.handleToggleChallengeMode}
+              />
+            )}
+
+            {room.warningMsg && (
+              <div className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/45 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-200">
+                <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400" />
+                <span>{room.warningMsg}</span>
+              </div>
+            )}
+
+            <ArenaStage
+              focusedPlayerId={room.focusedPlayerId}
+              currentChamps={room.currentChamps}
+              history={room.history}
+              rerolls={room.rerolls}
+              spinJobs={room.spinJobs}
+              spinning={room.spinning}
+              canRoll={room.availableChampions.length > 0}
+              onExitFocus={() => room.setFocusedPlayerId(null)}
+              onSpinComplete={room.handleSpinComplete}
+              onRollSolo={room.handleRollSolo}
+              onReroll={room.handleReroll}
+              onPreviewSplash={(player, champion) =>
+                room.setSplashPreview({ player, champion })
+              }
+            />
+
+            {room.allThreePicked && !room.anySpinning && (
+              <MatchRecorderBar
+                currentChamps={room.currentChamps}
+                alreadyRecorded={room.alreadyRecordedThisCombo}
+                matchNote={room.matchNote}
+                savingMatch={room.savingMatch}
+                onNoteChange={room.setMatchNote}
+                onRecord={room.handleRecordMatch}
+                onRollNext={room.handleRollAll}
+              />
+            )}
+
+            <ActiveBanlistBar
+              excludedClasses={room.excludedClasses}
+              excludedChampionIds={room.excludedChampionIds}
+              onEdit={() => room.setDrawerOpen(true)}
+            />
+
+            <MatchHistorySection
+              matches={room.matches}
+              storageMode={room.storageMode}
+              onDeleteMatch={room.handleDeleteMatch}
+              onClearAll={room.handleClearAllMatches}
+            />
+          </>
+        )}
+      </main>
+
+      <FilterDrawer
+        open={room.drawerOpen}
+        onClose={() => room.setDrawerOpen(false)}
+        champions={room.champions}
+        excludedClasses={room.excludedClasses}
+        excludedChampionIds={room.excludedChampionIds}
+        activeChallenge={room.activeChallenge}
+        availableCount={room.availableChampions.length}
+        onToggleClass={room.handleToggleClass}
+        onToggleChampion={room.handleToggleChampion}
+        onClearAll={room.handleClearFilters}
+        onImportList={room.handleImportFilters}
+      />
+
+      {room.splashPreview && (
+        <SplashPreviewModal
+          playerName={room.splashPreview.player.name}
+          playerAccentHex={room.splashPreview.player.accentHex}
+          champion={room.splashPreview.champion}
+          onClose={() => room.setSplashPreview(null)}
+        />
+      )}
+    </div>
+  );
+}

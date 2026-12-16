@@ -1,0 +1,20 @@
+export type ChampionClass =
+  | "Fighter"
+  | "Tank"
+  | "Mage"
+  | "Assassin"
+  | "Marksman"
+  | "Support";
+
+export interface Champion {
+  id: string;
+  key: string;
+  name: string;
+  title: string;
+  tags: ChampionClass[];
+  attackrange: number;
+  partype: string;
+  icon: string;
+  loading: string;
+  splash: string;
+}

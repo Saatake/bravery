@@ -9,26 +9,10 @@ import {
   Sparkles,
   Swords,
 } from "lucide-react";
-import { Champion, CLASS_LABEL_MAP, getOpggArenaUrl } from "@/lib/champions";
-import { soundEngine } from "@/lib/sound";
-
-export interface PlayerConfig {
-  id: "kim" | "edinho" | "joao";
-  name: string;
-  accentHex: string;
-  accentGlow: string;
-  badgeBg: string;
-  borderActive: string;
-  textAccent: string;
-}
-
-export interface SpinJob {
-  id: number;
-  strip: Champion[];
-  targetIndex: number;
-  winner: Champion;
-  durationMs: number;
-}
+import { Champion, CLASS_LABEL_MAP, getOpggArenaUrl } from "@/entities/champion";
+import { PlayerConfig } from "@/entities/player";
+import { soundEngine } from "@/shared/lib/sound";
+import { SpinJob } from "../model/types";
 
 interface PlayerRouletteCardProps {
   player: PlayerConfig;
@@ -68,7 +52,9 @@ export function PlayerRouletteCard({
   const [justRevealed, setJustRevealed] = useState(false);
 
   const onSpinCompleteRef = useRef(onSpinComplete);
-  onSpinCompleteRef.current = onSpinComplete;
+  useEffect(() => {
+    onSpinCompleteRef.current = onSpinComplete;
+  }, [onSpinComplete]);
 
   useEffect(() => {
     if (!spinJob || !isSpinning) return;
@@ -77,17 +63,20 @@ export function PlayerRouletteCard({
     let lockTimeout: ReturnType<typeof setTimeout> | null = null;
     let flashTimeout: ReturnType<typeof setTimeout> | null = null;
 
-    setReticleLocked(false);
-    setJustRevealed(false);
-
     const startTime = performance.now();
     const viewportHeight = viewportRef.current?.clientHeight || 440;
     const endY =
       spinJob.targetIndex * ITEM_HEIGHT + ITEM_HEIGHT / 2 - viewportHeight / 2;
 
     let lastTickIndex = -1;
+    let initialized = false;
 
     const step = (now: number) => {
+      if (!initialized) {
+        initialized = true;
+        setReticleLocked(false);
+        setJustRevealed(false);
+      }
       const elapsed = now - startTime;
       const t = Math.min(elapsed / spinJob.durationMs, 1);
 

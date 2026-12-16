@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
-import { fetchChampionsFromRiot } from "@/lib/champions";
+import { fetchChampionsFromRiot } from "@/entities/champion/api/riot";
+import { isAuthenticated } from "@/shared/lib/auth";
 
 export async function GET() {
   const authed = await isAuthenticated();

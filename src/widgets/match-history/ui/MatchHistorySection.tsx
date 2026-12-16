@@ -11,11 +11,12 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
-import { MatchOutcome, MatchRecord } from "@/lib/store";
+import { MatchOutcome, MatchRecord } from "@/entities/match";
+import { StorageMode } from "@/entities/room";
 
 interface MatchHistorySectionProps {
   matches: MatchRecord[];
-  storageMode: "cloud" | "local";
+  storageMode: StorageMode;
   onDeleteMatch: (id: string) => void;
   onClearAll: () => void;
 }
