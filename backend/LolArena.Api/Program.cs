@@ -29,8 +29,10 @@ builder.Services.AddSignalR()
 builder.Services.AddMemoryCache();
 
 // Configura PostgreSQL (Neon ou Supabase) quando a connection string estiver definida
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+var rawConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? builder.Configuration["DATABASE_URL"];
+
+var connectionString = NormalizePostgresConnectionString(rawConnectionString);
 
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
@@ -103,3 +105,28 @@ app.MapControllers();
 app.MapHub<ArenaHub>("/hubs/arena");
 
 app.Run();
+
+// Converte URIs postgresql:// (padrao do Neon/Supabase) para o formato aceito pelo Npgsql
+static string? NormalizePostgresConnectionString(string? input)
+{
+    if (string.IsNullOrWhiteSpace(input))
+    {
+        return null;
+    }
+
+    var trimmed = input.Trim();
+    if (!trimmed.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+        && !trimmed.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+    {
+        return trimmed;
+    }
+
+    var uri = new Uri(trimmed);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var username = Uri.UnescapeDataString(userInfo[0]);
+    var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty;
+    var database = uri.AbsolutePath.TrimStart('/');
+    var port = uri.Port > 0 ? uri.Port : 5432;
+
+    return $"Host={uri.Host};Port={port};Database={database};Username={username};Password={password};SSL Mode=Require;Trust Server Certificate=true";
+}
