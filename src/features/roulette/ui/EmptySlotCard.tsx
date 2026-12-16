@@ -65,7 +65,7 @@ export function EmptySlotCard({
           className="mt-6 flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-bold uppercase tracking-[0.14em] text-[#E8DFCE] transition cursor-pointer"
         >
           <Copy className="w-3.5 h-3.5 text-[#C8AA6E]" />
-          <span>Copiar convite</span>
+          <span>Copiar código</span>
         </button>
       </div>
 

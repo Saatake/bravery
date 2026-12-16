@@ -50,7 +50,7 @@ export function SessionLobby() {
     if (creating) return;
     if (!backendReady) {
       setError(
-        "Configure NEXT_PUBLIC_API_URL apontando para o backend C# na Azure para criar sessões ao vivo."
+        "Configure NEXT_PUBLIC_API_URL apontando para o servidor de sessões."
       );
       return;
     }
@@ -89,7 +89,7 @@ export function SessionLobby() {
 
     if (!backendReady) {
       setError(
-        "Configure NEXT_PUBLIC_API_URL apontando para o backend C# na Azure para entrar em sessões."
+        "Configure NEXT_PUBLIC_API_URL apontando para o servidor de sessões."
       );
       return;
     }

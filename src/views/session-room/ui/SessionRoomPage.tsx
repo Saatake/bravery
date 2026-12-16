@@ -118,7 +118,7 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
             <button
               type="button"
               onClick={session.handleCopyInvite}
-              title="Copiar link de convite da sala"
+              title="Copiar código da sala"
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-xs font-mono font-bold text-emerald-300 hover:bg-emerald-500/20 transition cursor-pointer"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />

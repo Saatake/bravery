@@ -33,7 +33,7 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   const [errorMsg, setErrorMsg] = useState<string | null>(
     backendReady
       ? null
-      : "NEXT_PUBLIC_API_URL não está configurada. Aponte para o backend C# na Azure."
+      : "NEXT_PUBLIC_API_URL não está configurada. Aponte para o servidor de sessões."
   );
   const [warningMsg, setWarningMsg] = useState<string | null>(null);
 
@@ -389,8 +389,7 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   }, []);
 
   const handleCopyInvite = useCallback(() => {
-    const shareUrl = `${window.location.origin}/sala/${code}`;
-    navigator.clipboard.writeText(shareUrl).then(() => {
+    navigator.clipboard.writeText(code).then(() => {
       setCopiedInvite(true);
       setTimeout(() => setCopiedInvite(false), 2200);
     });
