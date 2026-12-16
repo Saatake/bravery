@@ -1,3 +1,4 @@
+import { buildDdragonProxyUrl, DDRAGON_ORIGIN } from "../lib/ddragon";
 import { Champion, ChampionClass } from "../model/types";
 
 interface DDragonChampionRaw {
@@ -21,7 +22,7 @@ export async function fetchChampionsFromRiot(): Promise<{
   champions: Champion[];
 }> {
   const versionsRes = await fetch(
-    "https://ddragon.leagueoflegends.com/api/versions.json",
+    `${DDRAGON_ORIGIN}/api/versions.json`,
     { next: { revalidate: 3600 } }
   );
 
@@ -33,7 +34,7 @@ export async function fetchChampionsFromRiot(): Promise<{
   const version = versions[0];
 
   const champsRes = await fetch(
-    `https://ddragon.leagueoflegends.com/cdn/${version}/data/pt_BR/champion.json`,
+    `${DDRAGON_ORIGIN}/cdn/${version}/data/pt_BR/champion.json`,
     { next: { revalidate: 3600 } }
   );
 
@@ -52,9 +53,9 @@ export async function fetchChampionsFromRiot(): Promise<{
       tags: c.tags,
       attackrange: c.stats?.attackrange ?? 150,
       partype: c.partype ?? "Mana",
-      icon: `https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${c.id}.png`,
-      loading: `https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${c.id}_0.jpg`,
-      splash: `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${c.id}_0.jpg`,
+      icon: buildDdragonProxyUrl(`/cdn/${version}/img/champion/${c.id}.png`),
+      loading: buildDdragonProxyUrl(`/cdn/img/champion/loading/${c.id}_0.jpg`),
+      splash: buildDdragonProxyUrl(`/cdn/img/champion/splash/${c.id}_0.jpg`),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 

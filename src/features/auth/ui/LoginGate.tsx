@@ -77,9 +77,7 @@ export function LoginGate({ onSuccess }: LoginGateProps) {
             ARENA SORTEADOR
           </h1>
           <p className="mt-2 text-sm text-[#A09B8C]">
-            Área exclusiva de <span className="text-[#0AC8B9] font-medium">Kim</span>,{" "}
-            <span className="text-[#C8AA6E] font-medium">Edinho</span> &{" "}
-            <span className="text-[#F43F5E] font-medium">João Pedro</span>
+            Sorteador de campeões para o modo Arena
           </p>
         </div>
 

@@ -15,7 +15,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Arena Sorteador · Kim, Edinho & João Pedro",
+  title: "Arena Sorteador · LoL Arena",
   description:
     "Sorteador dramático de campeões para o Arena do League of Legends com reroll e banlist personalizada.",
 };

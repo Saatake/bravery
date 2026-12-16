@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { resolveChampionImageUrl } from "../lib/ddragon";
 import { CLASS_LABEL_MAP } from "../model/constants";
 import { Champion } from "../model/types";
 
@@ -38,7 +39,7 @@ export function SplashPreviewModal({
         <div className="relative aspect-video w-full">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={champion.splash}
+            src={resolveChampionImageUrl(champion.splash)}
             alt={champion.name}
             className="w-full h-full object-cover"
           />

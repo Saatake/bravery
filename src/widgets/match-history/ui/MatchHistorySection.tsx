@@ -11,6 +11,7 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
+import { resolveChampionImageUrl } from "@/entities/champion";
 import { MatchOutcome, MatchRecord } from "@/entities/match";
 import { StorageMode } from "@/entities/room";
 
@@ -460,7 +461,7 @@ export function MatchHistorySection({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={item.pick.icon}
+                        src={resolveChampionImageUrl(item.pick.icon)}
                         alt={item.pick.name}
                         className="w-8 h-8 rounded-md border border-[#C8AA6E]/30 shrink-0"
                       />

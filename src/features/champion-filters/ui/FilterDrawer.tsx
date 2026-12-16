@@ -18,6 +18,7 @@ import {
   CHAMPION_CLASSES,
   ChampionClass,
   CLASS_LABEL_MAP,
+  resolveChampionImageUrl,
 } from "@/entities/champion";
 
 interface FilterDrawerProps {
@@ -320,7 +321,7 @@ export function FilterDrawer({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={champ.icon}
+                      src={resolveChampionImageUrl(champ.icon)}
                       alt={champ.name}
                       className="w-5 h-5 rounded-full"
                     />
@@ -390,7 +391,7 @@ export function FilterDrawer({
                     <div className="relative w-12 h-12 rounded-lg overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={champ.icon}
+                        src={resolveChampionImageUrl(champ.icon)}
                         alt={champ.name}
                         loading="lazy"
                         className={`w-full h-full object-cover transition ${

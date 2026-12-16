@@ -9,7 +9,12 @@ import {
   Sparkles,
   Swords,
 } from "lucide-react";
-import { Champion, CLASS_LABEL_MAP, getOpggArenaUrl } from "@/entities/champion";
+import {
+  Champion,
+  CLASS_LABEL_MAP,
+  getOpggArenaUrl,
+  resolveChampionImageUrl,
+} from "@/entities/champion";
 import { PlayerConfig } from "@/entities/player";
 import { soundEngine } from "@/shared/lib/sound";
 import { SpinJob } from "../model/types";
@@ -226,7 +231,7 @@ export function PlayerRouletteCard({
                   <div className="relative w-20 h-20 shrink-0 rounded-xl overflow-hidden border border-[#C8AA6E]/35 bg-[#0D1526]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={champ.icon}
+                      src={resolveChampionImageUrl(champ.icon)}
                       alt={champ.name}
                       className="w-full h-full object-cover"
                     />
@@ -261,7 +266,7 @@ export function PlayerRouletteCard({
             {/* Full-bleed loading screen splash */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={champion.loading}
+              src={resolveChampionImageUrl(champion.loading)}
               alt={champion.name}
               className="h-full w-full object-cover object-top animate-splash-settle"
             />
@@ -391,7 +396,7 @@ export function PlayerRouletteCard({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     key={`${prevChamp.id}-${i}`}
-                    src={prevChamp.icon}
+                    src={resolveChampionImageUrl(prevChamp.icon)}
                     alt={prevChamp.name}
                     title={`Trocou ${prevChamp.name}`}
                     className="w-6 h-6 rounded-full border border-[#070B14] opacity-75 grayscale hover:grayscale-0 hover:opacity-100 transition"
