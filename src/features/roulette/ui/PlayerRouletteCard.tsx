@@ -15,12 +15,21 @@ import {
   getOpggArenaUrl,
   resolveChampionImageUrl,
 } from "@/entities/champion";
-import { PlayerConfig } from "@/entities/player";
 import { soundEngine } from "@/shared/lib/sound";
 import { SpinJob } from "../model/types";
 
-interface PlayerRouletteCardProps {
-  player: PlayerConfig;
+export interface RouletteSlotPlayer<TId extends string = string> {
+  id: TId;
+  name: string;
+  accentHex: string;
+  accentGlow: string;
+  badgeBg: string;
+  borderActive: string;
+  textAccent: string;
+}
+
+interface PlayerRouletteCardProps<TId extends string = string> {
+  player: RouletteSlotPlayer<TId>;
   playerIndex: number;
   champion: Champion | null;
   history: Champion[];
@@ -28,15 +37,18 @@ interface PlayerRouletteCardProps {
   spinJob: SpinJob | null;
   isSpinning: boolean;
   canRoll: boolean;
-  onSpinComplete: (playerId: PlayerConfig["id"], winner: Champion) => void;
-  onRollSolo: (playerId: PlayerConfig["id"]) => void;
-  onReroll: (playerId: PlayerConfig["id"]) => void;
-  onPreviewSplash: (player: PlayerConfig, champion: Champion) => void;
+  onSpinComplete: (playerId: TId, winner: Champion) => void;
+  onRollSolo: (playerId: TId) => void;
+  onReroll: (playerId: TId) => void;
+  onPreviewSplash: (
+    player: RouletteSlotPlayer<TId>,
+    champion: Champion
+  ) => void;
 }
 
 const ITEM_HEIGHT = 112;
 
-export function PlayerRouletteCard({
+export function PlayerRouletteCard<TId extends string = string>({
   player,
   playerIndex,
   champion,
@@ -49,7 +61,7 @@ export function PlayerRouletteCard({
   onRollSolo,
   onReroll,
   onPreviewSplash,
-}: PlayerRouletteCardProps) {
+}: PlayerRouletteCardProps<TId>) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const [reticleLocked, setReticleLocked] = useState(false);

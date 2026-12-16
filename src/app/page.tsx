@@ -1,5 +1,5 @@
-import { ArenaPage } from "@/views/arena";
+import { SessionLobby } from "@/features/session-lobby";
 
 export default function HomePage() {
-  return <ArenaPage />;
+  return <SessionLobby />;
 }

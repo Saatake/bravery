@@ -1,6 +1,29 @@
 import { ArenaChallenge } from "./types";
 
-export const ARENA_CHALLENGES: ArenaChallenge[] = [
+// Letras do LoL com pelo menos 5 campeoes para garantir sorteio de trio e rerolls
+export const CHALLENGE_LETTERS = [
+  "A",
+  "B",
+  "C",
+  "G",
+  "J",
+  "K",
+  "L",
+  "M",
+  "N",
+  "R",
+  "S",
+  "T",
+  "V",
+  "Z",
+] as const;
+
+function startsWithLetter(name: string, letter: string): boolean {
+  const normalized = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return normalized.toUpperCase().startsWith(letter.toUpperCase());
+}
+
+const GAMEPLAY_CHALLENGES: ArenaChallenge[] = [
   {
     id: "melee-only",
     title: "Só Corpo a Corpo",
@@ -79,18 +102,18 @@ export const ARENA_CHALLENGES: ArenaChallenge[] = [
     allows: (c) => !c.tags.includes("Tank") && !c.tags.includes("Fighter"),
     lockedOutClasses: ["Tank", "Fighter"],
   },
-  {
-    id: "alpha-a-l",
-    title: "Alfabeto: A até L",
-    description: "Apenas campeões cujo nome começa entre A e L.",
-    allows: (c) => /^[a-l]/i.test(c.name.normalize("NFD")),
-  },
-  {
-    id: "alpha-m-z",
-    title: "Alfabeto: M até Z",
-    description: "Apenas campeões cujo nome começa entre M e Z.",
-    allows: (c) => /^[m-z]/i.test(c.name.normalize("NFD")),
-  },
+];
+
+const LETTER_CHALLENGES: ArenaChallenge[] = CHALLENGE_LETTERS.map((letter) => ({
+  id: `letter-${letter.toLowerCase()}`,
+  title: `Só Letra ${letter}`,
+  description: `Apenas campeões cujo nome começa com a letra ${letter}.`,
+  allows: (c) => startsWithLetter(c.name, letter),
+}));
+
+export const ARENA_CHALLENGES: ArenaChallenge[] = [
+  ...GAMEPLAY_CHALLENGES,
+  ...LETTER_CHALLENGES,
 ];
 
 export function getChallengeById(
@@ -100,9 +123,13 @@ export function getChallengeById(
   return ARENA_CHALLENGES.find((c) => c.id === id) || null;
 }
 
+// Balanceia o sorteio: 35% chance de desafio de letra especifica e 65% de gameplay
 export function pickRandomChallenge(excludeId?: string | null): ArenaChallenge {
-  const pool = excludeId
-    ? ARENA_CHALLENGES.filter((c) => c.id !== excludeId)
-    : ARENA_CHALLENGES;
+  const useLetter = Math.random() < 0.35;
+  const primaryPool = useLetter ? LETTER_CHALLENGES : GAMEPLAY_CHALLENGES;
+  const filtered = excludeId
+    ? primaryPool.filter((c) => c.id !== excludeId)
+    : primaryPool;
+  const pool = filtered.length > 0 ? filtered : ARENA_CHALLENGES;
   return pool[Math.floor(Math.random() * pool.length)];
 }
