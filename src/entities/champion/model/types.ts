@@ -12,7 +12,8 @@ export interface Champion {
   name: string;
   title: string;
   tags: ChampionClass[];
-  attackrange: number;
+  attackrange?: number;
+  attackRange?: number;
   partype: string;
   icon: string;
   loading: string;

@@ -23,20 +23,24 @@ function startsWithLetter(name: string, letter: string): boolean {
   return normalized.toUpperCase().startsWith(letter.toUpperCase());
 }
 
+function getAttackRange(c: { attackrange?: number; attackRange?: number }): number {
+  return c.attackrange ?? c.attackRange ?? 150;
+}
+
 const GAMEPLAY_CHALLENGES: ArenaChallenge[] = [
   {
     id: "melee-only",
     title: "Só Corpo a Corpo",
     description:
-      "Apenas campeões melee (alcance curto). Todos os ranged estão travados!",
-    allows: (c) => c.attackrange <= 325,
+      "Apenas campeões melee (alcance curto). Todos os ranged ficam travados.",
+    allows: (c) => getAttackRange(c) <= 325,
   },
   {
     id: "ranged-only",
     title: "Só à Distância",
     description:
-      "Apenas campeões ranged (longo alcance). Todos os melee estão travados!",
-    allows: (c) => c.attackrange > 325,
+      "Apenas campeões ranged (longo alcance). Todos os melee ficam travados.",
+    allows: (c) => getAttackRange(c) > 325,
   },
   {
     id: "no-mana",

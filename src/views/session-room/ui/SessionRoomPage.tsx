@@ -211,7 +211,7 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
             }
             className="group relative w-full lg:w-auto overflow-hidden flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-gradient-to-r from-[#8A672C] via-[#D4B678] to-[#8A672C] text-[#090D16] font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-extrabold uppercase tracking-[0.18em] shadow-[0_0_35px_rgba(200,170,110,0.35)] hover:brightness-110 active:scale-[0.985] disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
           >
-            <span className="pointer-events-none absolute inset-y-0 w-24 bg-white/35 blur-md animate-shimmer" />
+            <span className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer" />
             <Dices
               className={`w-6 h-6 ${session.anySpinning ? "animate-spin" : ""}`}
             />

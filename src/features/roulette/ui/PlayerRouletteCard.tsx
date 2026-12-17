@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Maximize2,
   RefreshCw,
-  Sparkles,
   Swords,
 } from "lucide-react";
 import {
@@ -384,7 +383,7 @@ export function PlayerRouletteCard<TId extends string = string>({
                 boxShadow: `0 0 20px ${player.accentGlow}`,
               }}
             >
-              <Sparkles
+              <Dices
                 className="w-4 h-4"
                 style={{ color: player.accentHex }}
               />
@@ -421,7 +420,7 @@ export function PlayerRouletteCard<TId extends string = string>({
               {isSpinning
                 ? "Girando roleta..."
                 : champion
-                  ? "Campeão travado!"
+                  ? "Campeão travado"
                   : "Pronto pro Arena"}
             </span>
           )}
@@ -463,7 +462,7 @@ export function PlayerRouletteCard<TId extends string = string>({
             <RefreshCw
               className={`w-3.5 h-3.5 ${isSpinning ? "animate-spin" : ""}`}
             />
-            <span>Reroll ({rerollsLeft})</span>
+            <span className="tabular-nums">Reroll ({rerollsLeft})</span>
           </button>
         </div>
       </div>

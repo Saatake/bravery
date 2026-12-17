@@ -94,10 +94,19 @@ body {
 
 @keyframes shimmerSweep {
   0% {
-    transform: translateX(-120%) skewX(-20deg);
+    transform: translateX(-160%) skewX(-24deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  42% {
+    transform: translateX(260%) skewX(-24deg);
+    opacity: 0;
   }
   100% {
-    transform: translateX(220%) skewX(-20deg);
+    transform: translateX(260%) skewX(-24deg);
+    opacity: 0;
   }
 }
 
@@ -140,7 +149,7 @@ body {
 }
 
 .animate-shimmer {
-  animation: shimmerSweep 2.6s ease-in-out infinite;
+  animation: shimmerSweep 4.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .animate-shake {

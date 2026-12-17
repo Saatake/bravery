@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, FormEvent } from "react";
-import { Eye, EyeOff, Lock, Shield, Sparkles } from "lucide-react";
+import { Eye, EyeOff, Lock, Shield } from "lucide-react";
 
 interface LoginGateProps {
   onSuccess: () => void;
@@ -65,9 +65,8 @@ export function LoginGate({ onSuccess }: LoginGateProps) {
         <span className="pointer-events-none absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-[#C8AA6E] rounded-br-2xl" />
 
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="relative mb-4 flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-[#C8AA6E]/25 to-[#0AC8B9]/15 border border-[#C8AA6E]/50 shadow-[0_0_30px_rgba(200,170,110,0.2)]">
-            <Shield className="w-8 h-8 text-[#C8AA6E]" />
-            <Sparkles className="w-4 h-4 text-[#0AC8B9] absolute -top-1.5 -right-1.5" />
+          <div className="relative mb-4 flex items-center justify-center w-14 h-14 rounded-2xl bg-[#0D1526] border border-[#C8AA6E]/45">
+            <Shield className="w-7 h-7 text-[#C8AA6E]" />
           </div>
 
           <p className="text-[11px] uppercase tracking-[0.28em] text-[#0AC8B9] font-semibold mb-1.5">
