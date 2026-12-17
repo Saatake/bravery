@@ -34,7 +34,6 @@ export function ArenaHeader({
   totalExcludedFilters,
   availableCount,
   soundOn,
-  onResetFocus,
   onToggleChallenge,
   onOpenFilters,
   onToggleSound,
@@ -45,13 +44,17 @@ export function ArenaHeader({
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#060911]/90 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onResetFocus}
-            className="font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-bold tracking-[0.2em] text-[#E8D2A0] hover:text-[#FFFDF7] transition cursor-pointer"
-          >
-            ARENA
-          </button>
+          <div className="flex items-center gap-2.5 select-none">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/bravery-logo.jpg"
+              alt="Bravery"
+              className="w-7 h-7 rounded-lg border border-[#C8AA6E]/35 object-cover"
+            />
+            <span className="font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-bold tracking-[0.2em] text-[#E8D2A0]">
+              BRAVERY
+            </span>
+          </div>
           {storageMode === "cloud" && (
             <span
               title="Sala sincronizada em tempo real entre vocês 3"

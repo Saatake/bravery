@@ -21,7 +21,7 @@ export function ArenaPage() {
         <div className="flex flex-col items-center gap-3 text-[#C8AA6E]">
           <Loader2 className="w-8 h-8 animate-spin" />
           <p className="font-[family-name:var(--font-cinzel)] text-sm tracking-widest uppercase">
-            Carregando Arena...
+            Carregando Bravery...
           </p>
         </div>
       </div>

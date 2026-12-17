@@ -108,13 +108,17 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <button
-              type="button"
-              onClick={session.handleResetFocus}
-              className="font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-bold tracking-[0.2em] text-[#E8D2A0] hover:text-[#FFFDF7] transition cursor-pointer"
-            >
-              ARENA
-            </button>
+            <div className="flex items-center gap-2.5 select-none">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/bravery-logo.jpg"
+                alt="Bravery"
+                className="w-7 h-7 rounded-lg border border-[#C8AA6E]/35 object-cover"
+              />
+              <span className="font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-bold tracking-[0.2em] text-[#E8D2A0]">
+                BRAVERY
+              </span>
+            </div>
             <button
               type="button"
               onClick={session.handleCopyInvite}

@@ -1,4 +1,4 @@
-# LoL Arena Sorteador
+# Bravery — LoL Arena Roulette
 
 Sorteador de campeões para o modo **Arena** do League of Legends, com roleta animada estilo Hextech, efeitos sonoros, modo foco individual, rerolls, desafios aleatórios com trava nos filtros, placar de partidas e sincronização ao vivo entre jogadores.
 

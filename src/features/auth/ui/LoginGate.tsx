@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, FormEvent } from "react";
-import { Eye, EyeOff, Lock, Shield } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 
 interface LoginGateProps {
   onSuccess: () => void;
@@ -65,18 +65,21 @@ export function LoginGate({ onSuccess }: LoginGateProps) {
         <span className="pointer-events-none absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-[#C8AA6E] rounded-br-2xl" />
 
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="relative mb-4 flex items-center justify-center w-14 h-14 rounded-2xl bg-[#0D1526] border border-[#C8AA6E]/45">
-            <Shield className="w-7 h-7 text-[#C8AA6E]" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/bravery-logo.jpg"
+            alt="Bravery"
+            className="mb-4 w-20 h-20 rounded-2xl border border-[#C8AA6E]/45 object-cover shadow-[0_0_24px_rgba(200,170,110,0.16)]"
+          />
 
           <p className="text-[11px] uppercase tracking-[0.28em] text-[#0AC8B9] font-semibold mb-1.5">
-            League of Legends · Arena
+            Sala Privada · Arena
           </p>
-          <h1 className="font-[family-name:var(--font-cinzel)] text-2xl sm:text-3xl font-bold tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-[#F9F1DF] via-[#E5C98B] to-[#A68240]">
-            ARENA SORTEADOR
+          <h1 className="font-[family-name:var(--font-cinzel)] text-2xl sm:text-3xl font-bold tracking-[0.18em] text-transparent bg-clip-text bg-gradient-to-b from-[#F9F1DF] via-[#E5C98B] to-[#A68240]">
+            BRAVERY
           </h1>
           <p className="mt-2 text-sm text-[#A09B8C]">
-            Sorteador de campeões para o modo Arena
+            Sorteador de campeões e placar do modo Arena
           </p>
         </div>
 
