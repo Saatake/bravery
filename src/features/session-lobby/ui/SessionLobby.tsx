@@ -19,6 +19,15 @@ import { generateRandomNickname } from "@/shared/lib/random-name";
 import { readLocalJson, writeLocalJson } from "@/shared/lib/storage";
 
 const NICKNAME_STORAGE_KEY = "lol-arena-nickname-v1";
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generateMockRoomCode(): string {
+  let out = "";
+  for (let i = 0; i < 6; i++) {
+    out += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  }
+  return out;
+}
 
 export function SessionLobby() {
   const router = useRouter();
@@ -47,18 +56,20 @@ export function SessionLobby() {
 
   async function handleCreateSession() {
     if (creating) return;
+    setCreating(true);
+    setError(null);
+
+    const playerName = saveNickname(nickname);
+
     if (!backendReady) {
-      setError(
-        "Configure NEXT_PUBLIC_API_URL apontando para o servidor de sessões."
+      const mockCode = generateMockRoomCode();
+      router.push(
+        `/sala/${encodeURIComponent(mockCode)}?nome=${encodeURIComponent(playerName)}`
       );
       return;
     }
 
-    setCreating(true);
-    setError(null);
-
     try {
-      const playerName = saveNickname(nickname);
       const res = await fetch(`${getBackendUrl()}/api/sessions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -86,18 +97,19 @@ export function SessionLobby() {
     const code = joinCode.trim().toUpperCase();
     if (!code || joining) return;
 
+    setJoining(true);
+    setError(null);
+
+    const playerName = saveNickname(nickname);
+
     if (!backendReady) {
-      setError(
-        "Configure NEXT_PUBLIC_API_URL apontando para o servidor de sessões."
+      router.push(
+        `/sala/${encodeURIComponent(code)}?nome=${encodeURIComponent(playerName)}`
       );
       return;
     }
 
-    setJoining(true);
-    setError(null);
-
     try {
-      const playerName = saveNickname(nickname);
       const res = await fetch(
         `${getBackendUrl()}/api/sessions/${encodeURIComponent(code)}`
       );

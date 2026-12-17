@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as signalR from "@microsoft/signalr";
-import { getChallengeById } from "@/entities/challenge";
+import { getChallengeById, pickRandomChallenge } from "@/entities/challenge";
 import { Champion, ChampionClass } from "@/entities/champion";
 import { SessionRoomDto } from "@/entities/session";
 import {
@@ -20,21 +20,80 @@ import { soundEngine } from "@/shared/lib/sound";
 import { readLocalJson, writeLocalJson } from "@/shared/lib/storage";
 
 const NICKNAME_STORAGE_KEY = "lol-arena-nickname-v1";
+const DEFAULT_REROLLS = 2;
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function createInitialMockRoom(
+  code: string,
+  hostName: string
+): SessionRoomDto {
+  return {
+    code,
+    mode: "public",
+    hasMatchHistory: false,
+    updatedAt: Date.now(),
+    slots: [
+      {
+        slotId: "slot-1",
+        index: 0,
+        playerName: hostName,
+        isOccupied: true,
+        isFixed: false,
+        currentChampion: null,
+        history: [],
+        rerollsLeft: DEFAULT_REROLLS,
+      },
+      {
+        slotId: "slot-2",
+        index: 1,
+        playerName: "Kim",
+        isOccupied: true,
+        isFixed: false,
+        currentChampion: null,
+        history: [],
+        rerollsLeft: DEFAULT_REROLLS,
+      },
+      {
+        slotId: "slot-3",
+        index: 2,
+        playerName: null,
+        isOccupied: false,
+        isFixed: false,
+        currentChampion: null,
+        history: [],
+        rerollsLeft: DEFAULT_REROLLS,
+      },
+    ],
+    focusedSlotId: null,
+    activeChallengeId: null,
+    filters: {
+      excludedClasses: [],
+      excludedChampionIds: [],
+    },
+    lastSpinEvent: null,
+  };
+}
 
 export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   const code = rawCode.trim().toUpperCase();
 
   const backendReady = isBackendConfigured();
+  const isMockMode = !backendReady;
+
   const [champions, setChampions] = useState<Champion[]>([]);
   const [room, setRoom] = useState<SessionRoomDto | null>(null);
   const [status, setStatus] = useState<
     "connecting" | "connected" | "not_found" | "error"
-  >(backendReady ? "connecting" : "error");
-  const [errorMsg, setErrorMsg] = useState<string | null>(
-    backendReady
-      ? null
-      : "NEXT_PUBLIC_API_URL não está configurada. Aponte para o servidor de sessões."
-  );
+  >("connecting");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [warningMsg, setWarningMsg] = useState<string | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -47,7 +106,6 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
 
   const [spinJobs, setSpinJobs] = useState<Record<string, SpinJob | null>>({});
   const [spinning, setSpinning] = useState<Record<string, boolean>>({});
-  // Guarda os campeoes revelados apos o fim da animacao local da roleta
   const [revealedChamps, setRevealedChamps] = useState<
     Record<string, Champion | null>
   >({});
@@ -64,7 +122,6 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     }, 4500);
   }, []);
 
-  // Aplica atualizacoes vindas do SignalR e dispara animacao sincronizada quando houver novo SpinEvent
   const applyRoomUpdate = useCallback((next: SessionRoomDto) => {
     setRoom(next);
 
@@ -128,7 +185,6 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
       return;
     }
 
-    // Atualizacao sem novo giro (ex: jogador entrou/saiu ou mesa limpa)
     const syncedChamps: Record<string, Champion | null> = {};
     for (const slot of next.slots) {
       syncedChamps[slot.slotId] = slot.currentChampion;
@@ -137,12 +193,7 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   }, []);
 
   useEffect(() => {
-    if (!backendReady) {
-      return;
-    }
-
     let cancelled = false;
-    const baseUrl = getBackendUrl();
 
     const storedName = readLocalJson<string>(NICKNAME_STORAGE_KEY);
     const chosenName =
@@ -151,9 +202,39 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
       generateRandomNickname();
     writeLocalJson(NICKNAME_STORAGE_KEY, chosenName);
 
+    if (isMockMode) {
+      async function bootMock() {
+        try {
+          const champsRes = await fetch("/api/champions");
+          if (cancelled) return;
+          if (!champsRes.ok) {
+            throw new Error("Falha ao carregar campeões.");
+          }
+          const champsData = (await champsRes.json()) as {
+            champions: Champion[];
+          };
+          championsRef.current = champsData.champions;
+          setChampions(champsData.champions);
+          setRoom(createInitialMockRoom(code, chosenName));
+          setStatus("connected");
+        } catch {
+          if (!cancelled) {
+            setStatus("error");
+            setErrorMsg("Não foi possível carregar os campeões da Riot.");
+          }
+        }
+      }
+
+      bootMock();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const baseUrl = getBackendUrl();
+
     async function connect() {
       try {
-        // Carrega catalogo de campeoes e valida se a sala existe em paralelo
         const [champsRes, sessionRes] = await Promise.all([
           fetch(`${baseUrl}/api/champions`),
           fetch(`${baseUrl}/api/sessions/${encodeURIComponent(code)}`),
@@ -213,7 +294,6 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
         );
         if (cancelled) return;
 
-        // Evita disparar animacao antiga ao entrar numa sala que ja girou antes
         lastSpinEventIdRef.current = initialRoom.lastSpinEvent?.eventId ?? null;
         const initialChamps: Record<string, Champion | null> = {};
         for (const slot of initialRoom.slots) {
@@ -242,7 +322,7 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
         conn.stop().catch(() => {});
       }
     };
-  }, [applyRoomUpdate, backendReady, code, initialNameFromQuery]);
+  }, [applyRoomUpdate, code, initialNameFromQuery, isMockMode]);
 
   const activeChallenge = useMemo(
     () => getChallengeById(room?.activeChallengeId),
@@ -295,25 +375,161 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     [showTempWarning]
   );
 
+  const handleSimulatePlayerJoin = useCallback(
+    (slotIndex: number) => {
+      if (!isMockMode || !room) return;
+      const fallbackNames = ["Edinho", "Kim", "João Pedro"];
+      const name = fallbackNames[slotIndex % fallbackNames.length];
+      setRoom({
+        ...room,
+        slots: room.slots.map((s) =>
+          s.index === slotIndex
+            ? { ...s, isOccupied: true, playerName: name }
+            : s
+        ),
+        updatedAt: Date.now(),
+      });
+    },
+    [isMockMode, room]
+  );
+
   const handleRollAll = useCallback(() => {
-    if (anySpinning) return;
-    invokeHub("RollAll", code);
-  }, [anySpinning, code, invokeHub]);
+    if (anySpinning || !room) return;
+    if (!isMockMode) {
+      invokeHub("RollAll", code);
+      return;
+    }
+
+    const occupied = room.slots.filter((s) => s.isOccupied);
+    if (occupied.length === 0) return;
+    if (availableChampions.length < occupied.length) {
+      showTempWarning(
+        `Precisa de pelo menos ${occupied.length} campeões disponíveis nos filtros.`
+      );
+      return;
+    }
+
+    const picked = shuffleArray(availableChampions).slice(0, occupied.length);
+    const winners: Record<string, Champion> = {};
+    occupied.forEach((slot, idx) => {
+      winners[slot.slotId] = picked[idx];
+    });
+
+    applyRoomUpdate({
+      ...room,
+      focusedSlotId: null,
+      slots: room.slots.map((s) =>
+        winners[s.slotId]
+          ? {
+              ...s,
+              currentChampion: winners[s.slotId],
+              history: [],
+              rerollsLeft: DEFAULT_REROLLS,
+            }
+          : s
+      ),
+      lastSpinEvent: {
+        eventId: `mock-${Date.now()}`,
+        triggeredBy: "local",
+        type: "all",
+        slotId: null,
+        winners,
+      },
+      updatedAt: Date.now(),
+    });
+  }, [
+    anySpinning,
+    applyRoomUpdate,
+    availableChampions,
+    code,
+    invokeHub,
+    isMockMode,
+    room,
+    showTempWarning,
+  ]);
+
+  const runMockSingleRoll = useCallback(
+    (slotId: string, isReroll: boolean) => {
+      if (!room) return;
+      const targetSlot = room.slots.find((s) => s.slotId === slotId);
+      if (!targetSlot || !targetSlot.isOccupied) return;
+      if (isReroll && targetSlot.rerollsLeft <= 0) return;
+
+      const takenIds = new Set<string>();
+      for (const s of room.slots) {
+        if (s.slotId === slotId) continue;
+        if (s.currentChampion) takenIds.add(s.currentChampion.id);
+      }
+      const selfAvoid = new Set<string>();
+      if (targetSlot.currentChampion) selfAvoid.add(targetSlot.currentChampion.id);
+      targetSlot.history.forEach((c) => selfAvoid.add(c.id));
+
+      let candidates = availableChampions.filter(
+        (c) => !takenIds.has(c.id) && !selfAvoid.has(c.id)
+      );
+      if (candidates.length === 0) {
+        candidates = availableChampions.filter((c) => !takenIds.has(c.id));
+      }
+      if (candidates.length === 0) {
+        showTempWarning("Nenhum campeão disponível nos filtros atuais.");
+        return;
+      }
+
+      const winner = candidates[Math.floor(Math.random() * candidates.length)];
+      applyRoomUpdate({
+        ...room,
+        focusedSlotId: isReroll ? room.focusedSlotId : slotId,
+        slots: room.slots.map((s) =>
+          s.slotId === slotId
+            ? {
+                ...s,
+                currentChampion: winner,
+                history:
+                  isReroll && s.currentChampion
+                    ? [...s.history, s.currentChampion]
+                    : s.history,
+                rerollsLeft:
+                  isReroll && s.currentChampion
+                    ? Math.max(0, s.rerollsLeft - 1)
+                    : s.rerollsLeft,
+              }
+            : s
+        ),
+        lastSpinEvent: {
+          eventId: `mock-${Date.now()}`,
+          triggeredBy: "local",
+          type: "solo",
+          slotId,
+          winners: { [slotId]: winner },
+        },
+        updatedAt: Date.now(),
+      });
+    },
+    [applyRoomUpdate, availableChampions, room, showTempWarning]
+  );
 
   const handleRollSolo = useCallback(
     (slotId: string) => {
       if (spinning[slotId]) return;
+      if (isMockMode) {
+        runMockSingleRoll(slotId, false);
+        return;
+      }
       invokeHub("RollSolo", code, slotId, false);
     },
-    [code, invokeHub, spinning]
+    [code, invokeHub, isMockMode, runMockSingleRoll, spinning]
   );
 
   const handleReroll = useCallback(
     (slotId: string) => {
       if (spinning[slotId]) return;
+      if (isMockMode) {
+        runMockSingleRoll(slotId, true);
+        return;
+      }
       invokeHub("RollSolo", code, slotId, true);
     },
-    [code, invokeHub, spinning]
+    [code, invokeHub, isMockMode, runMockSingleRoll, spinning]
   );
 
   const handleSpinComplete = useCallback((slotId: string, winner: Champion) => {
@@ -322,36 +538,74 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   }, []);
 
   const handleToggleChallenge = useCallback(() => {
-    if (anySpinning) return;
-    if (room?.activeChallengeId) {
+    if (anySpinning || !room) return;
+    if (isMockMode) {
+      const nextId = room.activeChallengeId
+        ? null
+        : pickRandomChallenge().id;
+      setRoom({ ...room, activeChallengeId: nextId });
+      return;
+    }
+    if (room.activeChallengeId) {
       invokeHub("SetChallenge", code, null);
     } else {
       invokeHub("ShuffleChallenge", code);
     }
-  }, [anySpinning, code, invokeHub, room?.activeChallengeId]);
+  }, [anySpinning, code, invokeHub, isMockMode, room]);
 
   const handleShuffleChallenge = useCallback(() => {
-    if (anySpinning) return;
+    if (anySpinning || !room) return;
+    if (isMockMode) {
+      const next = pickRandomChallenge(room.activeChallengeId);
+      setRoom({ ...room, activeChallengeId: next.id });
+      return;
+    }
     invokeHub("ShuffleChallenge", code);
-  }, [anySpinning, code, invokeHub]);
+  }, [anySpinning, code, invokeHub, isMockMode, room]);
 
   const handleClearTable = useCallback(() => {
-    if (anySpinning) return;
+    if (anySpinning || !room) return;
+    if (isMockMode) {
+      setRoom({
+        ...room,
+        focusedSlotId: null,
+        lastSpinEvent: null,
+        slots: room.slots.map((s) => ({
+          ...s,
+          currentChampion: null,
+          history: [],
+          rerollsLeft: DEFAULT_REROLLS,
+        })),
+      });
+      setRevealedChamps({});
+      return;
+    }
     invokeHub("ClearTable", code);
-  }, [anySpinning, code, invokeHub]);
+  }, [anySpinning, code, invokeHub, isMockMode, room]);
 
   const handleResetFocus = useCallback(() => {
+    if (isMockMode && room) {
+      setRoom({ ...room, focusedSlotId: null });
+      return;
+    }
     invokeHub("SetFocusedSlot", code, null);
-  }, [code, invokeHub]);
+  }, [code, invokeHub, isMockMode, room]);
 
   const updateFilters = useCallback(
     (excludedClasses: ChampionClass[], excludedChampionIds: string[]) => {
+      if (isMockMode && room) {
+        setRoom({
+          ...room,
+          filters: { excludedClasses, excludedChampionIds },
+        });
+        return;
+      }
       invokeHub("UpdateFilters", code, {
         excludedClasses,
         excludedChampionIds,
       });
     },
-    [code, invokeHub]
+    [code, invokeHub, isMockMode, room]
   );
 
   const handleToggleClass = useCallback(
@@ -397,6 +651,7 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
 
   return {
     code,
+    isMockMode,
     room,
     status,
     errorMsg,
@@ -414,6 +669,7 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     spinning,
     anySpinning,
     revealedChamps,
+    handleSimulatePlayerJoin,
     handleRollAll,
     handleRollSolo,
     handleReroll,

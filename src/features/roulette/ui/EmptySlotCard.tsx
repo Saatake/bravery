@@ -7,6 +7,7 @@ interface EmptySlotCardProps {
   slotIndex: number;
   roomCode: string;
   onCopyInvite: () => void;
+  onSimulateJoin?: () => void;
 }
 
 // Placeholder exibido em sessoes publicas enquanto nenhum jogador ocupou este slot
@@ -14,6 +15,7 @@ export function EmptySlotCard({
   slotIndex,
   roomCode,
   onCopyInvite,
+  onSimulateJoin,
 }: EmptySlotCardProps) {
   const theme = getSlotTheme(slotIndex);
 
@@ -67,6 +69,16 @@ export function EmptySlotCard({
           <Copy className="w-3.5 h-3.5 text-[#C8AA6E]" />
           <span>Copiar código</span>
         </button>
+
+        {onSimulateJoin && (
+          <button
+            type="button"
+            onClick={onSimulateJoin}
+            className="mt-2.5 text-xs text-[#A09B8C] hover:text-[#F0E6D2] transition cursor-pointer"
+          >
+            Simular 3º jogador
+          </button>
+        )}
       </div>
 
       <div className="flex items-center justify-between px-4 py-3 border-t border-white/10 bg-[#070B14]/80">

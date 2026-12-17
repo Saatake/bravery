@@ -347,6 +347,11 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
                   slotIndex={slot.index}
                   roomCode={room.code}
                   onCopyInvite={session.handleCopyInvite}
+                  onSimulateJoin={
+                    session.isMockMode
+                      ? () => session.handleSimulatePlayerJoin(slot.index)
+                      : undefined
+                  }
                 />
               )
             )}
