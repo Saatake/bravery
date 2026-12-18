@@ -46,4 +46,16 @@ public sealed class ChallengeRulesTests
             Assert.Contains(picked, ChallengeRules.AllIds);
         }
     }
+
+    [Fact]
+    public void Allows_HandlesEmptyChallengeUnknownIdAndEmptyChampionNameSafely()
+    {
+        var emptyNameChamp = new ChampionInfo { Id = "Empty", Name = "" };
+        var normalChamp = new ChampionInfo { Id = "Zed", Name = "Zed" };
+
+        Assert.True(ChallengeRules.Allows(null, normalChamp));
+        Assert.True(ChallengeRules.Allows("", normalChamp));
+        Assert.True(ChallengeRules.Allows("desafio-desconhecido", normalChamp));
+        Assert.False(ChallengeRules.Allows("letter-a", emptyNameChamp));
+    }
 }

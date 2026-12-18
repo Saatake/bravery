@@ -40,4 +40,18 @@ public sealed class MatchServiceTests
         var afterClear = await service.GetRecentAsync();
         Assert.Empty(afterClear);
     }
+
+    [Fact]
+    public async Task CreateAsync_NormalizesOutcomeCaseUnknownOutcomeAndBlankNotes()
+    {
+        var service = new MatchService(new InMemoryMatchRepository());
+
+        await service.CreateAsync(BuildSampleRequest("  SECOND  ", "   "));
+        await service.CreateAsync(BuildSampleRequest("resultado-invalido", "  Obs valida  "));
+
+        var list = await service.GetRecentAsync();
+        Assert.Equal(2, list.Count);
+        Assert.Contains(list, m => m.Outcome == "second" && m.Note is null);
+        Assert.Contains(list, m => m.Outcome == "loss" && m.Note == "Obs valida");
+    }
 }

@@ -182,4 +182,124 @@ public sealed class SessionServiceTests
         Assert.Equal(["Kim", "Edinho", "João Pedro"], room.Slots.Select(s => s.PlayerName!).ToArray());
         Assert.All(room.Slots, s => Assert.True(s.IsFixed));
     }
+
+    [Fact]
+    public void JoinSlot_FourthPlayerDoesNotOverwriteOccupiedSlots()
+    {
+        var service = CreateService();
+        var created = service.CreatePublicSession("P1");
+
+        service.JoinSlot(created.Code, "c1", "P1");
+        service.JoinSlot(created.Code, "c2", "P2");
+        service.JoinSlot(created.Code, "c3", "P3");
+
+        // Quarto jogador entra apenas como espectador sem alterar os 3 slots existentes
+        var afterFourth = service.JoinSlot(created.Code, "c4", "Espectador");
+
+        Assert.Equal(["P1", "P2", "P3"], afterFourth.Slots.Select(s => s.PlayerName!).ToArray());
+    }
+
+    [Fact]
+    public void JoinSlot_SameConnectionUpdatesNameWithoutOccupyingSecondSlot()
+    {
+        var service = CreateService();
+        var created = service.CreatePublicSession("P1");
+
+        service.JoinSlot(created.Code, "c1", "Nome Antigo");
+        var updated = service.JoinSlot(created.Code, "c1", "Nome Novo");
+
+        Assert.True(updated.Slots[0].IsOccupied);
+        Assert.Equal("Nome Novo", updated.Slots[0].PlayerName);
+        Assert.False(updated.Slots[1].IsOccupied);
+        Assert.False(updated.Slots[2].IsOccupied);
+    }
+
+    [Fact]
+    public async Task RollSoloAsync_ThrowsWhenNoRerollsLeft()
+    {
+        var service = CreateService();
+        var created = service.CreatePublicSession("P1");
+        service.JoinSlot(created.Code, "c1", "P1");
+
+        await service.RollSoloAsync(created.Code, "slot-1", false, "c1");
+        await service.RollSoloAsync(created.Code, "slot-1", true, "c1");
+        await service.RollSoloAsync(created.Code, "slot-1", true, "c1");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.RollSoloAsync(created.Code, "slot-1", true, "c1")
+        );
+    }
+
+    [Fact]
+    public async Task RollAllAsync_ThrowsWhenAvailablePoolIsSmallerThanPlayerCount()
+    {
+        var tinyPool = new List<ChampionInfo>
+        {
+            new() { Id = "Aatrox", Name = "Aatrox", Tags = ["Fighter"] },
+            new() { Id = "Ahri", Name = "Ahri", Tags = ["Mage"] }
+        };
+
+        var service = CreateService(tinyPool);
+        var created = service.CreatePublicSession("P1");
+        service.JoinSlot(created.Code, "c1", "P1");
+        service.JoinSlot(created.Code, "c2", "P2");
+        service.JoinSlot(created.Code, "c3", "P3");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.RollAllAsync(created.Code, "c1")
+        );
+    }
+
+    [Fact]
+    public async Task RollAllAsync_IgnoresConflictingClassBanWhenChallengeNeedsThatClass()
+    {
+        var supportPool = new List<ChampionInfo>
+        {
+            new() { Id = "Lulu", Name = "Lulu", Tags = ["Support", "Mage"] },
+            new() { Id = "Braum", Name = "Braum", Tags = ["Tank", "Support"] },
+            new() { Id = "Thresh", Name = "Thresh", Tags = ["Support", "Tank"] },
+            new() { Id = "Zed", Name = "Zed", Tags = ["Assassin"] }
+        };
+
+        var service = CreateService(supportPool);
+        var created = service.CreatePublicSession("P1");
+        service.JoinSlot(created.Code, "c1", "P1");
+        service.JoinSlot(created.Code, "c2", "P2");
+        service.JoinSlot(created.Code, "c3", "P3");
+
+        // Usuario baniu Support, mas ativou o desafio "supports-only"
+        service.UpdateFilters(created.Code, new BanlistFilterDto(["Support"], []));
+        service.SetChallenge(created.Code, "supports-only");
+
+        var rolled = await service.RollAllAsync(created.Code, "c1");
+
+        Assert.All(rolled.Slots, s =>
+        {
+            Assert.NotNull(s.CurrentChampion);
+            Assert.Contains("Support", s.CurrentChampion!.Tags);
+        });
+    }
+
+    [Fact]
+    public void SessionLookupAndClearTable_HandlesMissingRoomsAndResetsState()
+    {
+        var service = CreateService();
+
+        Assert.Null(service.GetSession("INEXISTENTE"));
+        Assert.Throws<KeyNotFoundException>(() => service.JoinSlot("INEXISTENTE", "c1", "P1"));
+
+        var created = service.CreatePublicSession("P1");
+        service.JoinSlot(created.Code, "c1", "P1");
+        service.SetFocusedSlot(created.Code, "slot-1");
+
+        var cleared = service.ClearTable(created.Code);
+        Assert.Null(cleared.FocusedSlotId);
+        Assert.Null(cleared.LastSpinEvent);
+        Assert.All(cleared.Slots, s =>
+        {
+            Assert.Null(s.CurrentChampion);
+            Assert.Empty(s.History);
+            Assert.Equal(SessionRoom.DefaultRerolls, s.RerollsLeft);
+        });
+    }
 }
