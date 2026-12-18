@@ -204,7 +204,7 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
         {/* Command Bar */}
-        <section className="flex flex-col lg:flex-row items-center justify-between gap-4 rounded-2xl border border-[#C8AA6E]/25 bg-[#0A101D]/80 backdrop-blur-md p-4 sm:p-5 shadow-[0_10px_40px_rgba(0,0,0,0.45)]">
+        <section className="flex flex-col lg:flex-row items-center justify-between gap-4 rounded-2xl border border-[#C8AA6E]/25 bg-[#0A101D] p-4 sm:p-5 shadow-[0_10px_30px_rgba(0,0,0,0.4)]">
           <button
             type="button"
             onClick={session.handleRollAll}

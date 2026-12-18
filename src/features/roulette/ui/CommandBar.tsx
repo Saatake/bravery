@@ -21,15 +21,17 @@ export function CommandBar({
   onRollSolo,
 }: CommandBarProps) {
   return (
-    <section className="flex flex-col lg:flex-row items-center justify-between gap-4 rounded-2xl border border-[#C8AA6E]/25 bg-[#0A101D]/80 backdrop-blur-md p-4 sm:p-5 shadow-[0_10px_40px_rgba(0,0,0,0.45)]">
+    <section className="flex flex-col lg:flex-row items-center justify-between gap-4 rounded-2xl border border-[#C8AA6E]/25 bg-[#0A101D] p-4 sm:p-5 shadow-[0_10px_30px_rgba(0,0,0,0.4)]">
       {/* Main Big CTA: SORTEAR OS 3 */}
       <button
         type="button"
         onClick={onRollAll}
         disabled={anySpinning || availableCount < 3}
-        className="group relative w-full lg:w-auto overflow-hidden flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-gradient-to-r from-[#8A672C] via-[#D4B678] to-[#8A672C] text-[#090D16] font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-extrabold uppercase tracking-[0.18em] shadow-[0_0_35px_rgba(200,170,110,0.35)] hover:brightness-110 active:scale-[0.985] disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+        className="group relative w-full lg:w-auto overflow-hidden flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-gradient-to-r from-[#8A672C] via-[#D4B678] to-[#8A672C] text-[#090D16] font-[family-name:var(--font-cinzel)] text-base sm:text-lg font-extrabold uppercase tracking-[0.18em] shadow-[0_0_24px_rgba(200,170,110,0.28)] hover:brightness-110 active:scale-[0.985] disabled:opacity-45 disabled:cursor-not-allowed transition-[transform,filter,opacity] cursor-pointer"
       >
-        <span className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer" />
+        {!anySpinning && (
+          <span className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer" />
+        )}
         <Dices className={`w-6 h-6 ${anySpinning ? "animate-spin" : ""}`} />
         <span>{anySpinning ? "Sorteando..." : "Sortear os 3"}</span>
       </button>

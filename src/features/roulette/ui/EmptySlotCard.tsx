@@ -21,7 +21,7 @@ export function EmptySlotCard({
 
   return (
     <div
-      className="relative flex flex-col rounded-2xl border border-dashed bg-[#0A101D]/60 backdrop-blur-md overflow-hidden transition-all duration-300"
+      className="relative flex flex-col rounded-2xl border border-dashed bg-[#0A101D]/85 overflow-hidden transition-colors duration-200"
       style={{
         borderColor: `${theme.accentHex}38`,
       }}

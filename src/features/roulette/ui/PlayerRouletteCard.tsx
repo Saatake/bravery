@@ -139,7 +139,7 @@ export function PlayerRouletteCard<TId extends string = string>({
 
   return (
     <div
-      className="group relative flex flex-col rounded-2xl border bg-[#0A101D]/90 backdrop-blur-md overflow-hidden transition-all duration-500"
+      className="group relative flex flex-col rounded-2xl border bg-[#0A101D] overflow-hidden transition-colors duration-200"
       style={{
         borderColor: isSpinning
           ? player.accentHex
@@ -147,10 +147,10 @@ export function PlayerRouletteCard<TId extends string = string>({
             ? `${player.accentHex}88`
             : "rgba(200, 170, 110, 0.22)",
         boxShadow: isSpinning
-          ? `0 0 45px ${player.accentGlow}, inset 0 0 25px ${player.accentGlow}`
+          ? `0 0 24px ${player.accentGlow}`
           : champion
-            ? `0 18px 50px rgba(0, 0, 0, 0.65), 0 0 28px ${player.accentGlow}`
-            : "0 14px 36px rgba(0, 0, 0, 0.45)",
+            ? `0 12px 32px rgba(0, 0, 0, 0.55), 0 0 18px ${player.accentGlow}`
+            : "0 10px 28px rgba(0, 0, 0, 0.4)",
       }}
     >
       {/* Top Hextech Player Header */}
@@ -196,6 +196,7 @@ export function PlayerRouletteCard<TId extends string = string>({
       <div
         ref={viewportRef}
         className="relative h-[430px] sm:h-[460px] w-full overflow-hidden bg-[#060911]"
+        style={{ contain: "layout paint" }}
       >
         {/* STATE 1: SPINNING ROULETTE REEL */}
         {isSpinning && spinJob && (
@@ -206,14 +207,14 @@ export function PlayerRouletteCard<TId extends string = string>({
 
             {/* Center Targeting Reticle */}
             <div
-              className={`pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 z-30 h-[112px] rounded-xl border-2 transition-all duration-200 ${
+              className={`pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 z-30 h-[112px] rounded-xl border-2 transition-[transform,border-color] duration-200 ${
                 reticleLocked ? "scale-[1.02]" : ""
               }`}
               style={{
                 borderColor: reticleLocked ? "#F9F1DF" : player.accentHex,
                 boxShadow: reticleLocked
-                  ? `0 0 36px ${player.accentHex}, inset 0 0 28px ${player.accentGlow}`
-                  : `0 0 18px ${player.accentGlow}`,
+                  ? `0 0 24px ${player.accentHex}`
+                  : `0 0 12px ${player.accentGlow}`,
               }}
             >
               {/* Left & Right Golden Pointers */}
@@ -244,6 +245,9 @@ export function PlayerRouletteCard<TId extends string = string>({
                     <img
                       src={resolveChampionImageUrl(champ.icon)}
                       alt={champ.name}
+                      width={80}
+                      height={80}
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   </div>

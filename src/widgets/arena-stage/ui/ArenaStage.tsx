@@ -40,10 +40,12 @@ export function ArenaStage({
 
     return (
       <section className="relative flex flex-col items-center gap-4 py-2">
-        {/* Ambient Spotlight behind focused player */}
+        {/* Ambient Spotlight behind focused player (radial-gradient sem blur pesado) */}
         <div
-          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full blur-[110px] opacity-25"
-          style={{ backgroundColor: focusedPlayer.accentHex }}
+          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full opacity-25"
+          style={{
+            background: `radial-gradient(circle, ${focusedPlayer.accentHex} 0%, transparent 70%)`,
+          }}
         />
 
         <div className="relative z-10 w-full max-w-[440px] flex items-center justify-between">
