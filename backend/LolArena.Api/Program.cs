@@ -89,14 +89,19 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Garante a criacao automatica da tabela no PostgreSQL quando a connection string estiver configurada
-using (var scope = app.Services.CreateScope())
+// Garante a criacao automatica da tabela no PostgreSQL sem derrubar o servidor se o banco demorar no startup
+try
 {
+    using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetService<ArenaDbContext>();
     if (db is not null)
     {
         await db.Database.EnsureCreatedAsync();
     }
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(ex, "Falha ao inicializar banco PostgreSQL no startup.");
 }
 
 app.UseCors("FrontendPolicy");
@@ -114,7 +119,11 @@ static string? NormalizePostgresConnectionString(string? input)
         return null;
     }
 
-    var trimmed = input.Trim();
+    var trimmed = input.Trim().Trim('\'', '"');
+    if (trimmed.StartsWith("psql ", StringComparison.OrdinalIgnoreCase))
+    {
+        trimmed = trimmed["psql ".Length..].Trim().Trim('\'', '"');
+    }
     if (!trimmed.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
         && !trimmed.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
     {
