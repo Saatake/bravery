@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as signalR from "@microsoft/signalr";
 import { getChallengeById } from "@/entities/challenge";
-import { Champion, ChampionClass } from "@/entities/champion";
+import {
+  Champion,
+  ChampionClass,
+  championMatchesFilterClass,
+} from "@/entities/champion";
 import { MatchOutcome, MatchRecord } from "@/entities/match";
 import {
   createPlayerMap,
@@ -382,14 +386,14 @@ export function useArenaRoom() {
   );
 
   const availableChampions = useMemo(() => {
-    const classSet = new Set(excludedClasses);
     const champSet = new Set(excludedChampionIds);
 
     if (activeChallenge) {
       const challengePool = champions.filter((c) => activeChallenge.allows(c));
       const withUserBans = challengePool.filter((c) => {
         if (champSet.has(c.id)) return false;
-        if (c.tags.some((t) => classSet.has(t))) return false;
+        if (excludedClasses.some((cls) => championMatchesFilterClass(c, cls)))
+          return false;
         return true;
       });
       if (withUserBans.length < 3) {
@@ -400,7 +404,8 @@ export function useArenaRoom() {
 
     return champions.filter((c) => {
       if (champSet.has(c.id)) return false;
-      if (c.tags.some((t) => classSet.has(t))) return false;
+      if (excludedClasses.some((cls) => championMatchesFilterClass(c, cls)))
+        return false;
       return true;
     });
   }, [activeChallenge, champions, excludedClasses, excludedChampionIds]);

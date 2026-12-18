@@ -4,7 +4,8 @@ export type ChampionClass =
   | "Mage"
   | "Assassin"
   | "Marksman"
-  | "Support";
+  | "Support"
+  | "Enchanter";
 
 export interface Champion {
   id: string;

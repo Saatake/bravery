@@ -17,6 +17,7 @@ import {
   Champion,
   CHAMPION_CLASSES,
   ChampionClass,
+  championMatchesFilterClass,
   CLASS_LABEL_MAP,
   resolveChampionImageUrl,
 } from "@/entities/champion";
@@ -195,7 +196,7 @@ export function FilterDrawer({
                 );
                 const isBanned = excludedClassSet.has(cls.id);
                 const countInClass = champions.filter((c) =>
-                  c.tags.includes(cls.id)
+                  championMatchesFilterClass(c, cls.id)
                 ).length;
 
                 return (
@@ -361,8 +362,8 @@ export function FilterDrawer({
                   activeChallenge && !activeChallenge.allows(champ)
                 );
                 const isChampBanned = excludedChampSet.has(champ.id);
-                const isClassBanned = champ.tags.some((t) =>
-                  excludedClassSet.has(t)
+                const isClassBanned = excludedClasses.some((cls) =>
+                  championMatchesFilterClass(champ, cls)
                 );
 
                 return (

@@ -144,6 +144,32 @@ public sealed class SessionServiceTests
     }
 
     [Fact]
+    public async Task RollAllAsync_EnchanterFilterExcludesMageSupportsButKeepsTankSupports()
+    {
+        var customPool = new List<ChampionInfo>
+        {
+            new() { Id = "Lulu", Name = "Lulu", Tags = ["Support", "Mage"] },
+            new() { Id = "Soraka", Name = "Soraka", Tags = ["Support", "Mage"] },
+            new() { Id = "Yuumi", Name = "Yuumi", Tags = ["Support", "Mage"] },
+            new() { Id = "Braum", Name = "Braum", Tags = ["Tank", "Support"] },
+            new() { Id = "Leona", Name = "Leona", Tags = ["Tank", "Support"] },
+            new() { Id = "Nautilus", Name = "Nautilus", Tags = ["Tank", "Support"] }
+        };
+
+        var service = CreateService(customPool);
+        var created = service.CreatePublicSession("P1");
+        service.JoinSlot(created.Code, "c1", "P1");
+        service.JoinSlot(created.Code, "c2", "P2");
+        service.JoinSlot(created.Code, "c3", "P3");
+
+        service.UpdateFilters(created.Code, new BanlistFilterDto(["Enchanter"], []));
+        var rolled = await service.RollAllAsync(created.Code, "c1");
+
+        var pickedIds = rolled.Slots.Select(s => s.CurrentChampion!.Id).OrderBy(x => x).ToArray();
+        Assert.Equal(["Braum", "Leona", "Nautilus"], pickedIds);
+    }
+
+    [Fact]
     public void GetPrivateFriendsSession_HasFixedFriendsAndMatchHistoryEnabled()
     {
         var service = CreateService();

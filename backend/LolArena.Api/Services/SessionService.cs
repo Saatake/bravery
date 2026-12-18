@@ -370,14 +370,14 @@ public sealed class SessionService : ISessionService
         string? activeChallengeId,
         int minRequired)
     {
-        var classSet = filters.ExcludedClasses.ToHashSet();
+        var excludedClasses = filters.ExcludedClasses;
         var champSet = filters.ExcludedChampionIds.ToHashSet();
 
         if (!string.IsNullOrWhiteSpace(activeChallengeId))
         {
             var challengePool = all.Where(c => ChallengeRules.Allows(activeChallengeId, c)).ToList();
             var withUserBans = challengePool
-                .Where(c => !champSet.Contains(c.Id) && !c.Tags.Any(t => classSet.Contains(t)))
+                .Where(c => !champSet.Contains(c.Id) && !excludedClasses.Any(cls => MatchesFilterClass(c, cls)))
                 .ToList();
 
             if (withUserBans.Count < minRequired)
@@ -389,8 +389,23 @@ public sealed class SessionService : ISessionService
         }
 
         return all
-            .Where(c => !champSet.Contains(c.Id) && !c.Tags.Any(t => classSet.Contains(t)))
+            .Where(c => !champSet.Contains(c.Id) && !excludedClasses.Any(cls => MatchesFilterClass(c, cls)))
             .ToList();
+    }
+
+    // "Enchanter" filtra apenas suportes magos/encantadores, preservando suportes tanque, Pyke e Senna
+    private static bool MatchesFilterClass(ChampionInfo champ, string filterClass)
+    {
+        if (filterClass.Equals("Enchanter", StringComparison.OrdinalIgnoreCase))
+        {
+            return champ.Tags.Contains("Support")
+                && !champ.Tags.Contains("Tank")
+                && !champ.Tags.Contains("Fighter")
+                && !champ.Tags.Contains("Assassin")
+                && !champ.Tags.Contains("Marksman");
+        }
+
+        return champ.Tags.Contains(filterClass);
     }
 
     private static List<T> Shuffle<T>(List<T> source)
