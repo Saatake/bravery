@@ -1,4 +1,4 @@
-const ADJECTIVES = [
+const NOUNS = [
   "Poro",
   "Barão",
   "Arauto",
@@ -9,13 +9,39 @@ const ADJECTIVES = [
   "Sentinela",
   "Minion",
   "Canhão",
+  "Acuâmina",
+  "Lobo",
+  "Yordle",
+  "Voidling",
+  "Golem",
+  "Espantalho",
+  "Pirata",
+  "Caçador",
+  "Duelista",
+  "Colosso",
+  "Alquimista",
+  "Cronomante",
+  "Invocador",
+  "Gladiador",
+  "Mercenário",
+  "Corsário",
+  "Vigia",
+  "Batedor",
+  "Guardião",
   "Mago",
   "Tanque",
   "Assassino",
   "Atirador",
+  "Suporte",
+  "Bruxo",
+  "Samurai",
+  "Monge",
+  "Titã",
+  "Espectro",
+  "Fênix",
 ];
 
-const SUFFIXES = [
+const ADJECTIVES = [
   "Dourado",
   "Veloz",
   "Místico",
@@ -28,10 +54,38 @@ const SUFFIXES = [
   "Ninja",
   "Tático",
   "Hextech",
+  "Desafiante",
+  "Imortal",
+  "Prismático",
+  "Selvagem",
+  "Blindado",
+  "Sônico",
+  "Relâmpago",
+  "Venenoso",
+  "Gelado",
+  "Flamejante",
+  "Cósmico",
+  "Ousado",
+  "Malandro",
+  "Supremo",
+  "Fantasma",
+  "Voraz",
+  "Sábio",
+  "Implacável",
+  "Furtivo",
+  "Arcano",
+  "Astral",
+  "Cibernético",
+  "Valkírio",
+  "Ancestral",
+  "Turbo",
+  "Crítico",
+  "Soberano",
+  "Rebelde",
 ];
 
 export function generateRandomNickname(): string {
-  const first = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
-  const second = SUFFIXES[Math.floor(Math.random() * SUFFIXES.length)];
+  const first = NOUNS[Math.floor(Math.random() * NOUNS.length)];
+  const second = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
   return `${first} ${second}`;
 }

@@ -15,7 +15,7 @@ import {
 import { CreateSessionResponse } from "@/entities/session";
 import { getBackendUrl, isBackendConfigured } from "@/shared/api/backend";
 import { generateRandomNickname } from "@/shared/lib/random-name";
-import { readLocalJson, writeLocalJson } from "@/shared/lib/storage";
+import { readSessionJson, writeSessionJson } from "@/shared/lib/storage";
 
 const NICKNAME_STORAGE_KEY = "lol-arena-nickname-v1";
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -38,18 +38,24 @@ export function SessionLobby() {
 
   const backendReady = isBackendConfigured();
 
-  // Preenche o apelido salvo ou gera um nome aleatorio no cliente apos hidratar
+  // Cada aba nova ganha um nome aleatorio proprio (salvo apenas na sessao da aba)
+  // e dispara um ping silencioso em /api/health para acordar o Render em segundo plano
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      const saved = readLocalJson<string>(NICKNAME_STORAGE_KEY);
+      const saved = readSessionJson<string>(NICKNAME_STORAGE_KEY);
       setNickname(saved?.trim() || generateRandomNickname());
     });
+
+    if (backendReady) {
+      fetch(`${getBackendUrl()}/api/health`).catch(() => {});
+    }
+
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [backendReady]);
 
   function saveNickname(value: string): string {
     const finalName = value.trim() || generateRandomNickname();
-    writeLocalJson(NICKNAME_STORAGE_KEY, finalName);
+    writeSessionJson(NICKNAME_STORAGE_KEY, finalName);
     return finalName;
   }
 

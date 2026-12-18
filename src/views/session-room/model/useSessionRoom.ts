@@ -21,7 +21,7 @@ import {
 } from "@/shared/api/backend";
 import { generateRandomNickname } from "@/shared/lib/random-name";
 import { soundEngine } from "@/shared/lib/sound";
-import { readLocalJson, writeLocalJson } from "@/shared/lib/storage";
+import { readSessionJson, writeSessionJson } from "@/shared/lib/storage";
 
 const NICKNAME_STORAGE_KEY = "lol-arena-nickname-v1";
 const DEFAULT_REROLLS = 2;
@@ -199,12 +199,12 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   useEffect(() => {
     let cancelled = false;
 
-    const storedName = readLocalJson<string>(NICKNAME_STORAGE_KEY);
+    const storedName = readSessionJson<string>(NICKNAME_STORAGE_KEY);
     const chosenName =
       initialNameFromQuery?.trim() ||
       storedName?.trim() ||
       generateRandomNickname();
-    writeLocalJson(NICKNAME_STORAGE_KEY, chosenName);
+    writeSessionJson(NICKNAME_STORAGE_KEY, chosenName);
 
     if (isMockMode) {
       async function bootMock() {
