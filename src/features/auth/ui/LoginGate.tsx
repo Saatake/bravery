@@ -2,9 +2,13 @@
 
 import { useState, FormEvent } from "react";
 import { Eye, EyeOff, Lock } from "lucide-react";
+import { getBackendUrl, isBackendConfigured } from "@/shared/api/backend";
+import { writeLocalJson } from "@/shared/lib/storage";
+
+export const PRIVATE_TOKEN_STORAGE_KEY = "bravery-private-token-v1";
 
 interface LoginGateProps {
-  onSuccess: () => void;
+  onSuccess: (token: string) => void;
 }
 
 export function LoginGate({ onSuccess }: LoginGateProps) {
@@ -18,19 +22,30 @@ export function LoginGate({ onSuccess }: LoginGateProps) {
     e.preventDefault();
     if (!password.trim() || loading) return;
 
+    if (!isBackendConfigured()) {
+      setError(
+        "NEXT_PUBLIC_API_URL não está configurada. Aponte para o backend C#."
+      );
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch(`${getBackendUrl()}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
 
-      const data = (await res.json()) as { ok?: boolean; error?: string };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        token?: string;
+        error?: string;
+      };
 
-      if (!res.ok || !data.ok) {
+      if (!res.ok || !data.ok || !data.token) {
         setError(data.error || "Senha incorreta.");
         setShaking(true);
         setTimeout(() => setShaking(false), 450);
@@ -38,9 +53,10 @@ export function LoginGate({ onSuccess }: LoginGateProps) {
         return;
       }
 
-      onSuccess();
+      writeLocalJson(PRIVATE_TOKEN_STORAGE_KEY, data.token);
+      onSuccess(data.token);
     } catch {
-      setError("Erro de conexão. Tente novamente.");
+      setError("Erro de conexão com o servidor. Tente novamente.");
       setLoading(false);
     }
   }

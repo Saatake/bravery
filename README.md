@@ -1,29 +1,102 @@
-# Bravery — LoL Arena Roulette
+# Bravery
 
-Sorteador de campeões para o modo **Arena** do League of Legends, com roleta animada estilo Hextech, efeitos sonoros, modo foco individual, rerolls, desafios aleatórios com trava nos filtros, placar de partidas e sincronização ao vivo entre jogadores.
+Sorteador em tempo real de campeões para o modo **Arena** do League of Legends. Suporta salas públicas por código com sincronização ao vivo via SignalR, desafios aleatórios, banlist compartilhada, rerolls e uma sala privada com placar persistido em PostgreSQL.
 
 ## Funcionalidades
-- **Acesso protegido por senha** (`APP_PASSWORD`) com sessão em cookie HTTP-only (30 dias).
-- **Campeões sempre atualizados** direto do **Data Dragon** oficial da Riot Games (`pt_BR`, sem precisar de API Key).
-- **Sorteio em trio ou individual (Modo Foco):** sorteie os 3 jogadores de uma vez (sem repetir campeões) ou foque em um único jogador na tela.
-- **Rerolls:** 2 rerolls por partida para cada jogador, sem repetir os campeões atuais nem o campeão trocado.
-- **Desafios Aleatórios:** ativa regras aleatórias para a rodada (ex: *Só Corpo a Corpo*, *Só à Distância*, *Zero Mana*, *Muralha de Tanques*, *Zero Frontline*, etc.) que travam automaticamente os campeões fora da regra nos filtros.
-- **Filtros & Banlist:** exclua classes inteiras ou campeões específicos, com suporte a copiar/importar a lista.
-- **Atalho de Build Arena:** botão direto no card de cada campeão para abrir as melhores cartas (Aprimoramentos) e itens no **OP.GG Arena**.
-- **Placar & Histórico:** registre em 1 clique **1º Lugar**, **Top 4** ou **Derrota** (com observação opcional) e acompanhe Winrate e sequência de vitórias.
-- **Sala Ao Vivo (Upstash Redis na Vercel):** quando conectado a um banco Redis na Vercel, roletas, desafios, banlist e placar sincronizam em tempo real entre todos os participantes. Sem banco configurado, funciona salvo localmente no navegador (`localStorage`).
 
-## Deploy na Vercel
-1. Importe este repositório na [Vercel](https://vercel.com/new).
-2. Em **Settings -> Environment Variables**, configure:
-   - `APP_PASSWORD` — senha para acessar a sala *(padrão local: `arena2026`)*.
-   - `AUTH_SECRET` — texto aleatório para assinar o cookie de sessão.
-3. *(Opcional, gratuito)* Na aba **Storage** do projeto na Vercel, conecte um banco **Upstash for Redis** para ativar a sincronização ao vivo na nuvem.
-4. Faça o **Deploy** (ou **Redeploy** após alterar variáveis de ambiente).
+- **Sessões públicas por código (`/sala/[code]`):** qualquer jogador pode criar uma sala, receber um código curto e compartilhar com o grupo. Os 3 slots começam como placeholders e são preenchidos automaticamente conforme cada pessoa entra ou sai.
+- **Roleta sincronizada ao vivo (SignalR):** todos os participantes assistem ao mesmo giro, resultados, rerolls, filtros e modo foco em tempo real via WebSockets.
+- **Sala privada com histórico (`/privada`):** acesso protegido por senha (HMAC-SHA256) com jogadores fixos e registro de partidas (1º, 2º, 3º, 4º lugar ou Derrota, com observação opcional), winrate e histórico salvo no PostgreSQL.
+- **Catálogo atualizado da Riot:** busca automática da versão e lista de campeões em `pt_BR` direto do Data Dragon (cache de 1 hora), com proxy cacheado de imagens em `/api/ddragon-img`.
+- **Desafios aleatórios:** regras de gameplay (Só Corpo a Corpo, Só à Distância, Zero Mana, classes específicas) e desafios por letra inicial (`A`, `B`, `C`, `G`, `J`, `K`, `L`, `M`, `N`, `R`, `S`, `T`, `V`, `Z`) que travam os filtros automaticamente.
+- **Filtros e Banlist:** exclusão de classes ou campeões individuais, com exportação e importação da lista.
+- **Atalho de Build:** link direto em cada campeão para a página de build do modo Arena no OP.GG (`pt_BR`).
+- **Áudio sintetizado:** efeitos sonoros gerados no navegador via Web Audio API, sem arquivos estáticos.
 
-## Rodar localmente
+## Arquitetura (Monorepo)
+
+```text
+.
+├── src/                        # Frontend Next.js 16 (Feature-Sliced Design)
+│   ├── app/                    # App Router (/, /sala/[code], /privada, proxy de imagens)
+│   ├── views/                  # Composição de páginas (arena, session-room)
+│   ├── widgets/                # Blocos compostos (header, palco, histórico)
+│   ├── features/               # Interações (lobby, roleta, filtros, desafios, auth, registro)
+│   ├── entities/               # Modelos de domínio (champion, challenge, player, match, session)
+│   └── shared/                 # Infra compartilhada (cliente SignalR, áudio, storage)
+└── backend/                    # Backend ASP.NET Core (.NET 10)
+    ├── LolArena.Api/
+    │   ├── Controllers/        # REST API (sessions, matches, champions, auth, health)
+    │   ├── Hubs/               # ArenaHub (SignalR em /hubs/arena)
+    │   ├── Services/           # Regras de negócio, sorteio, desafios, Data Dragon e auth
+    │   ├── Repositories/       # EF Core + PostgreSQL (Npgsql) e store em memória das sessões
+    │   ├── Interfaces/         # Contratos de services e repositories
+    │   ├── Models/             # Entidades de domínio
+    │   ├── DTOs/               # Contratos de entrada/saída
+    │   └── Dockerfile          # Build multi-stage para deploy em container (Render)
+    └── LolArena.Api.Tests/     # Testes unitários em xUnit
+```
+
+## Stack
+
+- **Frontend:** Next.js 16 (App Router + Turbopack), React 19, TypeScript, Tailwind CSS v4, `@microsoft/signalr`, Lucide Icons
+- **Backend:** C# / .NET 10, ASP.NET Core Web API, SignalR, Entity Framework Core + Npgsql
+- **Banco de Dados:** PostgreSQL (Neon)
+- **Deploy:** Vercel (frontend) + Render com Docker (backend)
+
+## Rodando localmente
+
+### 1. Backend (.NET 10)
+
+```bash
+cd backend/LolArena.Api
+dotnet run
+```
+
+Por padrão a API sobe em `http://localhost:5296` (ou na porta definida em `Properties/launchSettings.json`). Sem `DATABASE_URL` configurada, o histórico usa automaticamente um repositório em memória para facilitar testes locais.
+
+Para rodar os testes unitários:
+
+```bash
+cd backend/LolArena.Api.Tests
+dotnet test
+```
+
+### 2. Frontend (Next.js)
+
+Crie um arquivo `.env.local` na raiz:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:5296
+```
+
+Em seguida instale e rode:
+
 ```bash
 npm install
 npm run dev
 ```
-Acesse `http://localhost:3000` (senha padrão local: `arena2026`).
+
+Acesse `http://localhost:3000`.
+
+## Variáveis de Ambiente (Produção)
+
+### Backend (Render)
+
+| Variável | Descrição |
+| --- | --- |
+| `DATABASE_URL` | Connection string PostgreSQL (aceita URI `postgresql://...` do Neon/Supabase ou formato Npgsql) |
+| `APP_PASSWORD` | Senha de acesso à sala privada (`/privada`) |
+| `AUTH_SECRET` | Chave secreta usada na assinatura HMAC-SHA256 do token |
+| `PORT` | Injetada automaticamente pelo Render (padrão `10000`) |
+
+Configurações no Render:
+- **Root Directory:** `backend/LolArena.Api`
+- **Runtime:** `Docker`
+- **Health Check Path:** `/api/health`
+
+### Frontend (Vercel)
+
+| Variável | Descrição |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | URL pública da API no Render (sem barra no final) |

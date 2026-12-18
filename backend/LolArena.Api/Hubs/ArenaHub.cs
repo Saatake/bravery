@@ -22,9 +22,13 @@ public sealed class ArenaHub : Hub
     {
         var normalized = code.Trim().ToUpperInvariant();
 
-        if (normalized == SessionRoom.PrivateFriendsCode && !_auth.VerifySessionToken(authToken))
+        if (normalized == SessionRoom.PrivateFriendsCode)
         {
-            throw new HubException("Acesso nao autorizado para a sala privada.");
+            if (!_auth.VerifySessionToken(authToken))
+            {
+                throw new HubException("Acesso nao autorizado para a sala privada.");
+            }
+            Context.Items["PrivateAuthed"] = true;
         }
 
         var room = _sessions.JoinSlot(normalized, Context.ConnectionId, playerName);
@@ -35,44 +39,60 @@ public sealed class ArenaHub : Hub
 
     public async Task RollAll(string code)
     {
+        EnsureAuthorizedForRoom(code);
         var room = await _sessions.RollAllAsync(code, Context.ConnectionId);
         await Clients.Group(room.Code).SendAsync("RoomUpdated", room);
     }
 
     public async Task RollSolo(string code, string slotId, bool isReroll)
     {
+        EnsureAuthorizedForRoom(code);
         var room = await _sessions.RollSoloAsync(code, slotId, isReroll, Context.ConnectionId);
         await Clients.Group(room.Code).SendAsync("RoomUpdated", room);
     }
 
     public async Task UpdateFilters(string code, BanlistFilterDto filters)
     {
+        EnsureAuthorizedForRoom(code);
         var room = _sessions.UpdateFilters(code, filters);
         await Clients.Group(room.Code).SendAsync("RoomUpdated", room);
     }
 
     public async Task SetChallenge(string code, string? challengeId)
     {
+        EnsureAuthorizedForRoom(code);
         var room = _sessions.SetChallenge(code, challengeId);
         await Clients.Group(room.Code).SendAsync("RoomUpdated", room);
     }
 
     public async Task ShuffleChallenge(string code)
     {
+        EnsureAuthorizedForRoom(code);
         var room = _sessions.ShuffleChallenge(code);
         await Clients.Group(room.Code).SendAsync("RoomUpdated", room);
     }
 
     public async Task SetFocusedSlot(string code, string? slotId)
     {
+        EnsureAuthorizedForRoom(code);
         var room = _sessions.SetFocusedSlot(code, slotId);
         await Clients.Group(room.Code).SendAsync("RoomUpdated", room);
     }
 
     public async Task ClearTable(string code)
     {
+        EnsureAuthorizedForRoom(code);
         var room = _sessions.ClearTable(code);
         await Clients.Group(room.Code).SendAsync("RoomUpdated", room);
+    }
+
+    private void EnsureAuthorizedForRoom(string code)
+    {
+        if (code.Trim().Equals(SessionRoom.PrivateFriendsCode, StringComparison.OrdinalIgnoreCase)
+            && Context.Items["PrivateAuthed"] is not true)
+        {
+            throw new HubException("Acesso nao autorizado para a sala privada.");
+        }
     }
 
     // Quando o jogador fecha a aba ou perde conexao, libera o slot para voltar ao placeholder
