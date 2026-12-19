@@ -374,7 +374,7 @@ export function FilterDrawer({
                     onClick={() => onToggleChampion(champ.id)}
                     title={
                       isLockedByChallenge
-                        ? `${champ.name} — Travado pelo desafio "${activeChallenge?.title}"`
+                        ? `${champ.name}: travado pelo desafio "${activeChallenge?.title}"`
                         : `${champ.name} (${champ.tags
                             .map((t) => CLASS_LABEL_MAP[t])
                             .join(", ")})`

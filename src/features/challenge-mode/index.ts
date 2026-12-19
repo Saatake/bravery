@@ -1,3 +1,4 @@
+export { ActiveModifiersBar } from "./ui/ActiveModifiersBar";
 export { ChallengeBanner } from "./ui/ChallengeBanner";
 export type {
   ChairClaimMap,

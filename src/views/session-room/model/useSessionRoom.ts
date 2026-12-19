@@ -34,8 +34,8 @@ import { readSessionJson, writeSessionJson } from "@/shared/lib/storage";
 
 const NICKNAME_STORAGE_KEY = "lol-arena-nickname-v1";
 const DEFAULT_REROLLS = 2;
-// Preview local: 100% de chance de disparar um evento surpresa, sorteando aleatoriamente entre os 4
-const MOCK_SURPRISE_CHANCE = 1.0;
+// Chance de disparar um evento surpresa no modo preview local (20%)
+const MOCK_SURPRISE_CHANCE = 0.2;
 const ALL_SURPRISE_EVENTS: SurpriseEventId[] = [
   "stat-anvils-only",
   "musical-chairs",
@@ -333,20 +333,14 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     let cancelled = false;
 
     const storedName = readSessionJson<string>(NICKNAME_STORAGE_KEY);
-    const hasExplicitName = Boolean(
-      initialNameFromQuery?.trim() || storedName?.trim()
-    );
     const chosenName =
       initialNameFromQuery?.trim() ||
       storedName?.trim() ||
       generateRandomNickname();
     myNameRef.current = chosenName;
     setMyNickname(chosenName);
-    if (!hasExplicitName) {
-      setNeedsNickname(true);
-    } else {
-      writeSessionJson(NICKNAME_STORAGE_KEY, chosenName);
-    }
+    setNeedsNickname(false);
+    writeSessionJson(NICKNAME_STORAGE_KEY, chosenName);
 
     if (isMockMode) {
       async function bootMock() {

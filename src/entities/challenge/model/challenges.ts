@@ -95,14 +95,14 @@ const GAMEPLAY_CHALLENGES: ArenaChallenge[] = [
     id: "no-squishy-carries",
     title: "Proibido Mago & ADC",
     description:
-      "Magos e Atiradores travados — só porradaria e utilidade!",
+      "Magos e Atiradores travados. Só porradaria e utilidade!",
     allows: (c) => !c.tags.includes("Mage") && !c.tags.includes("Marksman"),
     lockedOutClasses: ["Mage", "Marksman"],
   },
   {
     id: "glass-cannon",
     title: "Zero Frontline",
-    description: "Tanques e Lutadores travados — todo mundo papel!",
+    description: "Tanques e Lutadores travados. Todo mundo papel!",
     allows: (c) => !c.tags.includes("Tank") && !c.tags.includes("Fighter"),
     lockedOutClasses: ["Tank", "Fighter"],
   },

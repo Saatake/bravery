@@ -7,8 +7,7 @@ import { PLAYERS, PlayerConfig } from "@/entities/player";
 import { LoginGate, WhoAreYouModal } from "@/features/auth";
 import { RandomBuildModal } from "@/features/build-generator";
 import {
-  ChallengeBanner,
-  SurpriseEventActiveBanner,
+  ActiveModifiersBar,
   SurpriseEventModal,
 } from "@/features/challenge-mode";
 import { ActiveBanlistBar, FilterDrawer } from "@/features/champion-filters";
@@ -17,6 +16,7 @@ import { CommandBar } from "@/features/roulette";
 import { ArenaHeader } from "@/widgets/arena-header";
 import { ArenaStage } from "@/widgets/arena-stage";
 import { MatchHistorySection } from "@/widgets/match-history";
+import { RoomGuideBanner } from "@/shared/ui/RoomGuideBanner";
 import { useArenaRoom } from "../model/useArenaRoom";
 
 export function ArenaPage() {
@@ -122,23 +122,20 @@ export function ArenaPage() {
               onRollSolo={room.handleRollSolo}
             />
 
-            {room.activeSurpriseEvent && room.showSurpriseBanner && (
-              <SurpriseEventActiveBanner
-                eventId={room.activeSurpriseEvent}
-                onReopen={() => room.setShowSurpriseModal(true)}
-                onDismiss={room.dismissSurpriseEvent}
-              />
-            )}
-
-            {room.activeChallenge && (
-              <ChallengeBanner
-                challenge={room.activeChallenge}
-                availableCount={room.availableChampions.length}
-                disabled={room.anySpinning}
-                onShuffle={room.handleShuffleChallenge}
-                onDisable={room.handleToggleChallengeMode}
-              />
-            )}
+            <ActiveModifiersBar
+              challenge={room.activeChallenge}
+              availableCount={room.availableChampions.length}
+              surpriseEvent={
+                room.activeSurpriseEvent && room.showSurpriseBanner
+                  ? room.activeSurpriseEvent
+                  : null
+              }
+              disabled={room.anySpinning}
+              onShuffleChallenge={room.handleShuffleChallenge}
+              onDisableChallenge={room.handleToggleChallengeMode}
+              onReopenSurprise={() => room.setShowSurpriseModal(true)}
+              onDismissSurprise={room.dismissSurpriseEvent}
+            />
 
             {room.warningMsg && (
               <div className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/45 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-200">
@@ -255,6 +252,14 @@ export function ArenaPage() {
             onSpectate={() => room.setIsSpectator(true)}
           />
         )}
+
+      <RoomGuideBanner
+        blocked={
+          room.loadingChamps ||
+          Boolean(room.loadError) ||
+          (!room.myPlayerId && !room.isSpectator)
+        }
+      />
     </div>
   );
 }

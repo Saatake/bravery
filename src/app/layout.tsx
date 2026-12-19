@@ -17,7 +17,7 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Bravery · Arena Roulette",
   description:
-    "Bravery — sorteador ao vivo de campeões para o modo Arena de League of Legends com salas por código, rerolls, desafios e banlist.",
+    "Bravery: sorteador ao vivo de campeões para o modo Arena de League of Legends com salas por código, rerolls, desafios e banlist.",
 };
 
 export default function RootLayout({

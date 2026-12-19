@@ -13,17 +13,14 @@ import {
   RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
-  UserCheck,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { Champion, SplashPreviewModal } from "@/entities/champion";
 import { getSlotTheme } from "@/entities/session";
-import { PublicNicknameModal } from "@/features/auth";
 import { RandomBuildModal } from "@/features/build-generator";
 import {
-  ChallengeBanner,
-  SurpriseEventActiveBanner,
+  ActiveModifiersBar,
   SurpriseEventModal,
 } from "@/features/challenge-mode";
 import { ActiveBanlistBar, FilterDrawer } from "@/features/champion-filters";
@@ -32,6 +29,7 @@ import {
   PlayerRouletteCard,
   RouletteSlotPlayer,
 } from "@/features/roulette";
+import { RoomGuideBanner } from "@/shared/ui/RoomGuideBanner";
 import { useSessionRoom } from "../model/useSessionRoom";
 
 interface SessionRoomPageProps {
@@ -215,24 +213,6 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
-        {session.myNickname && (
-          <div className="flex items-center justify-end -mb-3">
-            <button
-              type="button"
-              onClick={() => session.setNeedsNickname(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#0A101D]/85 px-3 py-1 text-[11px] font-medium text-[#A09B8C] hover:border-[#C8AA6E]/45 hover:text-[#F0E6D2] transition cursor-pointer"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-[#0AC8B9]" />
-              <span>
-                Você:{" "}
-                <strong className="text-[#F0E6D2]">{session.myNickname}</strong>
-              </span>
-              <span className="text-[#5B5A56]">·</span>
-              <span className="underline underline-offset-2">Trocar</span>
-            </button>
-          </div>
-        )}
-
         {/* Command Bar */}
         <section className="flex flex-col lg:flex-row items-center justify-between gap-4 rounded-2xl border border-[#C8AA6E]/25 bg-[#0A101D] p-4 sm:p-5 shadow-[0_10px_30px_rgba(0,0,0,0.4)]">
           <button
@@ -292,23 +272,20 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
           </div>
         </section>
 
-        {session.activeSurpriseEvent && session.showSurpriseBanner && (
-          <SurpriseEventActiveBanner
-            eventId={session.activeSurpriseEvent}
-            onReopen={() => session.setShowSurpriseModal(true)}
-            onDismiss={session.dismissSurpriseEvent}
-          />
-        )}
-
-        {session.activeChallenge && (
-          <ChallengeBanner
-            challenge={session.activeChallenge}
-            availableCount={session.availableChampions.length}
-            disabled={session.anySpinning}
-            onShuffle={session.handleShuffleChallenge}
-            onDisable={session.handleToggleChallenge}
-          />
-        )}
+        <ActiveModifiersBar
+          challenge={session.activeChallenge}
+          availableCount={session.availableChampions.length}
+          surpriseEvent={
+            session.activeSurpriseEvent && session.showSurpriseBanner
+              ? session.activeSurpriseEvent
+              : null
+          }
+          disabled={session.anySpinning}
+          onShuffleChallenge={session.handleShuffleChallenge}
+          onDisableChallenge={session.handleToggleChallenge}
+          onReopenSurprise={() => session.setShowSurpriseModal(true)}
+          onDismissSurprise={session.dismissSurpriseEvent}
+        />
 
         {session.warningMsg && (
           <div className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/45 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-200">
@@ -466,12 +443,7 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
         />
       )}
 
-      {session.needsNickname && (
-        <PublicNicknameModal
-          initialValue={session.myNickname}
-          onConfirm={session.handleConfirmNickname}
-        />
-      )}
+      <RoomGuideBanner />
     </div>
   );
 }
