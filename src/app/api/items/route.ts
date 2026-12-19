@@ -60,8 +60,9 @@ export async function GET() {
         if (totalGold < 450 || totalGold > 1400) continue;
         if (raw.into && raw.into.length > 0) continue;
       } else {
-        // Completed legendary items (exclude components & cheap starter items)
-        if (totalGold < 2000) continue;
+        // Only Arena purchasable Legendaries (2500g):
+        // excludes 2250g Legendary Anvils, 2750g Prismatic items, 4000g Prismatic Anvil, and 6000g Quest items
+        if (totalGold !== 2500) continue;
         if (raw.into && raw.into.length > 0) continue;
       }
 

@@ -16,7 +16,7 @@ export type SurpriseEventId =
   | "stat-anvils-only"
   | "musical-chairs"
   | "forced-build"
-  | "role-swap";
+  | "dictator";
 
 export interface SessionSpinEventDto {
   eventId: string;
@@ -46,6 +46,8 @@ export interface SessionRoomDto {
   focusedSlotId: string | null;
   activeChallengeId: string | null;
   activeSurpriseEvent?: SurpriseEventId | null;
+  surpriseEventSeed?: string | null;
+  dictatorSlotId?: string | null;
   chairChampions?: Champion[];
   chairClaims?: Record<string, ChairClaimDto>;
   lastSpinEvent: SessionSpinEventDto | null;

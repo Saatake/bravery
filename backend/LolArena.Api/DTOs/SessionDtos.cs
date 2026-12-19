@@ -28,7 +28,9 @@ public sealed record SessionRoomDto(
     SpinEventDto? LastSpinEvent,
     string? ActiveSurpriseEvent = null,
     List<ChampionInfo>? ChairChampions = null,
-    Dictionary<string, ChairClaimDto>? ChairClaims = null
+    Dictionary<string, ChairClaimDto>? ChairClaims = null,
+    string? DictatorSlotId = null,
+    string? SurpriseEventSeed = null
 );
 
 public sealed record PlayerSlotDto(

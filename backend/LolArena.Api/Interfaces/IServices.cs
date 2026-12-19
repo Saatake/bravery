@@ -19,6 +19,7 @@ public interface ISessionService
     SessionRoomDto ClaimSlot(string code, string slotId, string connectionId);
     SessionRoomDto ReleaseSlot(string code, string connectionId);
     SessionRoomDto ClaimChairChampion(string code, string championId, string connectionId, string? explicitSlotId = null);
+    SessionRoomDto AssignDictatorChampion(string code, string championId, string targetSlotId, string connectionId, string? explicitDictatorSlotId = null);
     SessionRoomDto ClearTable(string code);
 }
 

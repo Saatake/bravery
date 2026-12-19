@@ -292,7 +292,7 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
           </div>
         </section>
 
-        {session.activeSurpriseEvent && (
+        {session.activeSurpriseEvent && session.showSurpriseBanner && (
           <SurpriseEventActiveBanner
             eventId={session.activeSurpriseEvent}
             onReopen={() => session.setShowSurpriseModal(true)}
@@ -441,7 +441,9 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
         chairChampions={session.chairChampions}
         chairClaims={session.chairClaims}
         mySlotId={session.mySlotId}
+        dictatorSlotId={session.dictatorSlotId}
         onClaimChair={session.handleClaimChair}
+        onAssignDictator={session.handleAssignDictator}
       />
 
       {buildPreview && session.lockedBuilds[buildPreview.player.id] && (
@@ -450,11 +452,7 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
           playerAccentHex={buildPreview.player.accentHex}
           champion={buildPreview.champion}
           build={session.lockedBuilds[buildPreview.player.id]}
-          eventTitle={
-            session.activeSurpriseEvent === "role-swap"
-              ? "Troca de Papel"
-              : "Build Forçada"
-          }
+          eventTitle="Build Forçada"
           onClose={() => setBuildPreview(null)}
         />
       )}

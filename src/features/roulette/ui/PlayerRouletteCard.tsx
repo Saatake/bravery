@@ -403,6 +403,20 @@ export function PlayerRouletteCard<TId extends string = string>({
         )}
       </div>
 
+      {/* Dedicated Challenge Build bar for this player (Forced Build / Role Swap) */}
+      {champion && !isSpinning && onOpenRandomBuild && (
+        <div className="relative z-20 px-4 py-2.5 border-t border-amber-400/25 bg-gradient-to-r from-amber-500/12 via-amber-400/10 to-amber-500/12">
+          <button
+            type="button"
+            onClick={() => onOpenRandomBuild(player, champion)}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-amber-400/50 bg-[#0A101D]/90 text-xs font-extrabold uppercase tracking-[0.14em] text-amber-200 hover:bg-amber-500/20 hover:border-amber-300 transition cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.18)]"
+          >
+            <Hammer className="w-3.5 h-3.5 text-amber-400" />
+            <span>Ver Build do Desafio</span>
+          </button>
+        </div>
+      )}
+
       {/* Card Footer: Reroll Control & Rolled History */}
       <div className="relative z-20 flex items-center justify-between gap-2 px-4 py-3 border-t border-white/10 bg-[#070B14]/95">
         {/* Reroll History (previous rolled champs) */}
@@ -436,20 +450,8 @@ export function PlayerRouletteCard<TId extends string = string>({
           )}
         </div>
 
-        {/* Right Footer Actions: Random Build + Build OP.GG + Reroll */}
+        {/* Right Footer Actions: Build OP.GG + Reroll */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {champion && !isSpinning && onOpenRandomBuild && (
-            <button
-              type="button"
-              onClick={() => onOpenRandomBuild(player, champion)}
-              title={`Gerar build aleatória coerente para ${champion.name}`}
-              className="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 text-xs font-bold uppercase tracking-wider text-amber-200 hover:bg-amber-500/20 hover:border-amber-400/70 transition cursor-pointer"
-            >
-              <Hammer className="w-3 h-3" />
-              <span>Itens</span>
-            </button>
-          )}
-
           {champion && !isSpinning && (
             <a
               href={getOpggArenaUrl(champion.id)}

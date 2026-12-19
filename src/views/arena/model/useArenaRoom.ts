@@ -118,12 +118,13 @@ export function useArenaRoom() {
   const [identityError, setIdentityError] = useState<string | null>(null);
 
   // Eventos Surpresa (Bigorna, Troca de Cadeiras, Build Forcada, Troca de Papel)
+  const [itemsCatalog, setItemsCatalog] = useState<ArenaItem[]>([]);
+  const [buildSeed, setBuildSeed] = useState<string>("init");
   const [activeSurpriseEvent, setActiveSurpriseEvent] =
     useState<SurpriseEventId | null>(null);
+  const [dictatorSlotId, setDictatorSlotId] = useState<string | null>(null);
   const [showSurpriseModal, setShowSurpriseModal] = useState(false);
-  const [lockedBuilds, setLockedBuilds] = useState<
-    Partial<Record<PlayerId, GeneratedArenaBuild>>
-  >({});
+  const [showSurpriseBanner, setShowSurpriseBanner] = useState(true);
   const [chairChampions, setChairChampions] = useState<Champion[]>([]);
   const [chairClaims, setChairClaims] = useState<ChairClaimMap>({});
 
@@ -131,7 +132,6 @@ export function useArenaRoom() {
   const jobCounterRef = useRef(1);
   const lastSpinEventIdRef = useRef<string | null>(null);
   const championsRef = useRef<Champion[]>([]);
-  const itemsCatalogRef = useRef<ArenaItem[]>([]);
   const myPlayerIdRef = useRef<PlayerId | null>(null);
   const currentChampsRef = useRef<Record<PlayerId, Champion | null>>(
     createPlayerMap<Champion | null>(() => null)
@@ -155,7 +155,7 @@ export function useArenaRoom() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { items?: ArenaItem[] } | null) => {
         if (!cancelled && Array.isArray(data?.items)) {
-          itemsCatalogRef.current = data.items;
+          setItemsCatalog(data.items);
         }
       })
       .catch(() => {});
@@ -199,11 +199,22 @@ export function useArenaRoom() {
       writeLocalJson(FILTERS_STORAGE_KEY, next.filters);
     }
 
+    if (next.surpriseEventSeed) {
+      setBuildSeed(next.surpriseEventSeed);
+    }
+
     if (initial) {
       lastSpinEventIdRef.current = next.lastSpinEvent?.eventId ?? null;
+      if (next.surpriseEventSeed || next.lastSpinEvent?.eventId) {
+        setBuildSeed(
+          next.surpriseEventSeed ?? next.lastSpinEvent?.eventId ?? "init"
+        );
+      }
       setCurrentChamps(nextChamps);
       if (next.activeSurpriseEvent) {
         setActiveSurpriseEvent(next.activeSurpriseEvent);
+        setDictatorSlotId(next.dictatorSlotId ?? null);
+        setShowSurpriseBanner(true);
       }
       return;
     }
@@ -214,16 +225,33 @@ export function useArenaRoom() {
       const pool = championsRef.current;
       setSavedComboKey(null);
       setMatchNote("");
-      soundEngine.playRollStart();
 
       if (spinEvt.type === "all") {
         if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
+        setBuildSeed(next.surpriseEventSeed ?? spinEvt.eventId);
         setShowSurpriseModal(false);
+        setShowSurpriseBanner(true);
         setActiveSurpriseEvent(null);
-        setLockedBuilds({});
+        setDictatorSlotId(next.dictatorSlotId ?? null);
         setChairChampions([]);
         setChairClaims({});
         lastChairClaimCountRef.current = 0;
+
+        // O Ditador nao usa roleta: abre direto os 3 campeoes aleatorios pro Ditador escolher!
+        if (spinEvt.surpriseEvent === "dictator") {
+          pendingSurpriseRef.current = null;
+          const rolled = (["kim", "edinho", "joao"] as PlayerId[])
+            .map((pid) => spinEvt.winners[pid])
+            .filter((c): c is Champion => Boolean(c));
+          setCurrentChamps(nextChamps);
+          setChairChampions(rolled);
+          setActiveSurpriseEvent("dictator");
+          setShowSurpriseModal(true);
+          soundEngine.playSurpriseAnvil();
+          return;
+        }
+
+        soundEngine.playRollStart();
         pendingSurpriseRef.current = spinEvt.surpriseEvent ?? null;
 
         const durations = [2500, 3350, 4200];
@@ -281,12 +309,19 @@ export function useArenaRoom() {
 
     if (next.activeSurpriseEvent === null) {
       setShowSurpriseModal(false);
+      setShowSurpriseBanner(false);
       setActiveSurpriseEvent(null);
-      setLockedBuilds({});
+      setDictatorSlotId(null);
       setChairChampions([]);
       setChairClaims({});
       lastChairClaimCountRef.current = 0;
-    } else if (next.activeSurpriseEvent === "musical-chairs") {
+    } else if (
+      next.activeSurpriseEvent === "musical-chairs" ||
+      next.activeSurpriseEvent === "dictator"
+    ) {
+      if (next.dictatorSlotId !== undefined) {
+        setDictatorSlotId(next.dictatorSlotId ?? null);
+      }
       if (Array.isArray(next.chairChampions) && next.chairChampions.length > 0) {
         setChairChampions(next.chairChampions);
       }
@@ -590,23 +625,7 @@ export function useArenaRoom() {
           if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
           surpriseTimerRef.current = setTimeout(() => {
             const champs = currentChampsRef.current;
-            if (triggered === "forced-build" || triggered === "role-swap") {
-              const mode = triggered === "role-swap" ? "inverted" : "coherent";
-              const catalog = itemsCatalogRef.current;
-              const nextBuilds: Partial<Record<PlayerId, GeneratedArenaBuild>> =
-                {};
-              for (const p of PLAYERS) {
-                const c = champs[p.id];
-                if (c && catalog.length > 0) {
-                  nextBuilds[p.id] = generateCoherentArenaBuild(
-                    c,
-                    catalog,
-                    mode
-                  );
-                }
-              }
-              setLockedBuilds(nextBuilds);
-            } else if (triggered === "musical-chairs") {
+            if (triggered === "musical-chairs") {
               setChairChampions(
                 PLAYERS.map((p) => champs[p.id]).filter((c): c is Champion =>
                   Boolean(c)
@@ -616,6 +635,7 @@ export function useArenaRoom() {
             }
             soundEngine.playSurpriseAnvil();
             setActiveSurpriseEvent(triggered);
+            setShowSurpriseBanner(true);
             setShowSurpriseModal(true);
           }, 550);
         }
@@ -670,6 +690,43 @@ export function useArenaRoom() {
     },
     [invokeHub, myPlayerId, showTempWarning]
   );
+
+  const handleAssignDictator = useCallback(
+    (championId: string, targetSlotId: string) => {
+      if (!myPlayerId) {
+        showTempWarning("Escolha quem você é primeiro!");
+        return;
+      }
+      invokeHub(
+        "AssignDictatorChampion",
+        PRIVATE_ROOM_CODE,
+        championId,
+        targetSlotId,
+        myPlayerId
+      );
+    },
+    [invokeHub, myPlayerId, showTempWarning]
+  );
+
+  // Builds deterministicas (iguais pra todos na sala e reativas mesmo se /api/items carregar depois)
+  const lockedBuilds = useMemo(() => {
+    if (activeSurpriseEvent !== "forced-build" || itemsCatalog.length === 0) {
+      return {} as Partial<Record<PlayerId, GeneratedArenaBuild>>;
+    }
+    const result: Partial<Record<PlayerId, GeneratedArenaBuild>> = {};
+    for (const p of PLAYERS) {
+      const champ = currentChamps[p.id];
+      if (champ) {
+        result[p.id] = generateCoherentArenaBuild(
+          champ,
+          itemsCatalog,
+          "coherent",
+          `${buildSeed}:${p.id}:${champ.id}`
+        );
+      }
+    }
+    return result;
+  }, [activeSurpriseEvent, buildSeed, currentChamps, itemsCatalog]);
 
   const surprisePlayerBuilds: SurprisePlayerBuildEntry[] = useMemo(() => {
     return PLAYERS.filter((p) => Boolean(currentChamps[p.id])).map((p) => ({
@@ -930,20 +987,19 @@ export function useArenaRoom() {
     handleClaimIdentity,
     handleSwitchIdentity,
     activeSurpriseEvent,
+    dictatorSlotId,
     showSurpriseModal,
     setShowSurpriseModal,
+    showSurpriseBanner,
     lockedBuilds,
     surprisePlayerBuilds,
     chairChampions,
     chairClaims,
     handleClaimChair,
+    handleAssignDictator,
     dismissSurpriseEvent: () => {
       setShowSurpriseModal(false);
-      setActiveSurpriseEvent(null);
-      setLockedBuilds({});
-      setChairChampions([]);
-      setChairClaims({});
-      lastChairClaimCountRef.current = 0;
+      setShowSurpriseBanner(false);
     },
     handleLoginSuccess,
     handleLogout,

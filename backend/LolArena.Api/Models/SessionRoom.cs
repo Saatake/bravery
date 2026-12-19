@@ -41,6 +41,8 @@ public sealed class SessionRoom
     public string? FocusedSlotId { get; set; }
     public string? ActiveChallengeId { get; set; }
     public string? ActiveSurpriseEvent { get; set; }
+    public string? SurpriseEventSeed { get; set; }
+    public string? DictatorSlotId { get; set; }
     public List<ChampionInfo> ChairChampions { get; set; } = [];
     public Dictionary<string, ChairClaim> ChairClaims { get; set; } = [];
     public SpinEvent? LastSpinEvent { get; set; }

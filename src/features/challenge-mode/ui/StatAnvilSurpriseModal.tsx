@@ -5,11 +5,11 @@ import {
   Anvil,
   Ban,
   Check,
+  Crown,
   Hammer,
   Lock,
   RefreshCw,
   Shield,
-  Shuffle,
   X,
   Zap,
 } from "lucide-react";
@@ -38,13 +38,15 @@ interface SurpriseEventModalProps {
   eventId: SurpriseEventId | null;
   open: boolean;
   onClose: () => void;
-  /** Used by forced-build & role-swap */
+  /** Used by forced-build & dictator (list of players in the room) */
   playerBuilds: SurprisePlayerBuildEntry[];
-  /** Used by musical-chairs */
+  /** Used by musical-chairs & dictator */
   chairChampions: Champion[];
   chairClaims: ChairClaimMap;
   mySlotId: string | null;
+  dictatorSlotId?: string | null;
   onClaimChair: (championId: string) => void;
+  onAssignDictator?: (championId: string, targetSlotId: string) => void;
 }
 
 export function SurpriseEventModal({
@@ -55,7 +57,9 @@ export function SurpriseEventModal({
   chairChampions,
   chairClaims,
   mySlotId,
+  dictatorSlotId,
   onClaimChair,
+  onAssignDictator,
 }: SurpriseEventModalProps) {
   // Smooth orbit angle for Musical Chairs (GPU transform only)
   const [angle, setAngle] = useState(0);
@@ -86,13 +90,32 @@ export function SurpriseEventModal({
     chairChampions.length > 0 &&
     chairChampions.every((c) => Boolean(chairClaims[c.id]));
 
-  const isBuildEvent = eventId === "forced-build" || eventId === "role-swap";
+  const isBuildEvent = eventId === "forced-build";
   const isChairsEvent = eventId === "musical-chairs";
+  const isDictatorEvent = eventId === "dictator";
+
+  const dictatorEntry = dictatorSlotId
+    ? playerBuilds.find((p) => p.slotId === dictatorSlotId) ?? null
+    : null;
+  const isMeDictator = Boolean(
+    mySlotId && dictatorSlotId && mySlotId === dictatorSlotId
+  );
+  const dictatorTargets = playerBuilds.filter(
+    (p) => p.slotId !== dictatorSlotId
+  );
+  const nextDictatorTarget =
+    dictatorTargets.find(
+      (p) => !Object.values(chairClaims).some((c) => c.slotId === p.slotId)
+    ) ?? null;
+
+  const lockOverlayClose =
+    (isChairsEvent && !allChairsClaimed) ||
+    (isDictatorEvent && !allChairsClaimed);
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#03050B]/88 overflow-y-auto"
-      onClick={isChairsEvent && !allChairsClaimed ? undefined : onClose}
+      onClick={lockOverlayClose ? undefined : onClose}
     >
       {/* Initial golden impact flash */}
       <div
@@ -113,7 +136,11 @@ export function SurpriseEventModal({
       {/* Modal Container */}
       <div
         className={`relative z-10 w-full ${
-          isBuildEvent ? "max-w-4xl" : isChairsEvent ? "max-w-2xl" : "max-w-lg"
+          isBuildEvent
+            ? "max-w-4xl"
+            : isChairsEvent || isDictatorEvent
+              ? "max-w-2xl"
+              : "max-w-lg"
         } rounded-2xl border-2 border-[#C8AA6E]/80 bg-gradient-to-b from-[#13192B] via-[#0B101E] to-[#070B14] p-6 sm:p-8 text-center shadow-[0_0_90px_rgba(200,170,110,0.32),0_0_40px_rgba(10,200,185,0.18)] animate-anvil-slam my-auto`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -280,16 +307,14 @@ export function SurpriseEventModal({
           </>
         )}
 
-        {/* === EVENT 3 & 4: BUILD FORÇADA & TROCA DE PAPEL (BOTH SHOW LOCKED 6-ITEM BUILDS!) === */}
+        {/* === EVENT 3: BUILD FORÇADA (LOCKED 6-ITEM ARENA BUILDS — NO PRISMATICS!) === */}
         {isBuildEvent && (
           <>
             <h2 className="font-[family-name:var(--font-cinzel)] text-2xl sm:text-4xl font-extrabold uppercase tracking-[0.12em] text-transparent bg-clip-text bg-gradient-to-b from-[#FFFDF7] via-[#F0DCAC] to-[#B68D40]">
-              {eventId === "role-swap" ? "TROCA DE PAPEL" : "BUILD FORÇADA"}
+              BUILD FORÇADA
             </h2>
             <p className="mt-1.5 text-sm font-semibold text-[#7CF3E8]">
-              {eventId === "role-swap"
-                ? "Papéis invertidos! Tanques fazem Full Dano e papéis fazem Full Tanque"
-                : "Build aleatória travada — todo mundo precisa seguir os 6 itens sorteados"}
+              Build aleatória travada — siga os 6 itens sorteados (sem Prismáticos; se pegar um no jogo, escolha qual trocar)
             </p>
 
             {/* 3-Player Locked Builds Grid */}
@@ -368,6 +393,160 @@ export function SurpriseEventModal({
             </button>
           </>
         )}
+
+        {/* === EVENT 4: O DITADOR (1 JOGADOR ESCOLHE OS CAMPEÕES DOS OUTROS 2 — SEM REROLL!) === */}
+        {isDictatorEvent && (
+          <>
+            <div className="mx-auto mb-3 w-16 h-16 rounded-2xl bg-gradient-to-br from-[#C8AA6E]/30 via-[#182238] to-[#F43F5E]/20 border border-[#C8AA6E]/70 flex items-center justify-center shadow-[0_0_28px_rgba(200,170,110,0.3)]">
+              <Crown className="w-8 h-8 text-[#F9E7BE]" />
+            </div>
+
+            <h2 className="font-[family-name:var(--font-cinzel)] text-2xl sm:text-4xl font-extrabold uppercase tracking-[0.12em] text-transparent bg-clip-text bg-gradient-to-b from-[#FFFDF7] via-[#F0DCAC] to-[#B68D40]">
+              O DITADOR
+            </h2>
+            <p className="mt-1.5 text-sm font-semibold text-[#7CF3E8]">
+              <strong
+                style={{
+                  color: dictatorEntry?.accentHex ?? "#F9E7BE",
+                }}
+              >
+                {dictatorEntry?.playerName ?? "O Ditador"}
+              </strong>{" "}
+              decide o campeão dos outros 2 — e fica com o que sobrar!
+            </p>
+            <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/45 text-[11px] font-bold uppercase tracking-wider text-rose-200">
+              <Lock className="w-3 h-3" />
+              <span>Sem Reroll nesta rodada</span>
+            </div>
+
+            {/* Active instruction bar */}
+            <div className="mt-5 rounded-xl border border-white/10 bg-[#060A14]/90 px-4 py-3 text-xs sm:text-sm">
+              {allChairsClaimed ? (
+                <span className="font-bold text-[#7CF3E8]">
+                  Decreto assinado! Todos os campeões foram definidos.
+                </span>
+              ) : isMeDictator && nextDictatorTarget ? (
+                <span className="text-[#F0E6D2]">
+                  Sua vez, Ditador! Clique no campeão para{" "}
+                  <strong
+                    className="text-base"
+                    style={{ color: nextDictatorTarget.accentHex }}
+                  >
+                    {nextDictatorTarget.playerName}
+                  </strong>
+                  :
+                </span>
+              ) : (
+                <span className="text-[#A09B8C]">
+                  Aguardando{" "}
+                  <strong
+                    style={{ color: dictatorEntry?.accentHex ?? "#F9E7BE" }}
+                  >
+                    {dictatorEntry?.playerName ?? "o Ditador"}
+                  </strong>{" "}
+                  escolher os campeões...
+                </span>
+              )}
+            </div>
+
+            {/* 3 Static Rolled Champions to Assign */}
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              {chairChampions.map((champ) => {
+                const claim = chairClaims[champ.id];
+                const canClick = Boolean(
+                  !claim &&
+                    isMeDictator &&
+                    nextDictatorTarget &&
+                    onAssignDictator
+                );
+
+                return (
+                  <button
+                    key={champ.id}
+                    type="button"
+                    disabled={!canClick}
+                    onClick={() => {
+                      if (canClick && nextDictatorTarget && onAssignDictator) {
+                        onAssignDictator(champ.id, nextDictatorTarget.slotId);
+                      }
+                    }}
+                    className={`group relative rounded-2xl border-2 overflow-hidden flex flex-col items-center p-3 transition-all duration-200 ${
+                      claim
+                        ? "bg-[#0B1222]/90"
+                        : canClick
+                          ? "bg-[#0D1528] border-[#C8AA6E]/60 hover:border-[#F9E7BE] hover:scale-[1.03] active:scale-[0.98] cursor-pointer shadow-[0_0_24px_rgba(200,170,110,0.2)]"
+                          : "bg-[#090F1D]/80 border-white/10 opacity-85 cursor-default"
+                    }`}
+                    style={
+                      claim
+                        ? {
+                            borderColor: claim.accentHex,
+                            boxShadow: `0 0 24px ${claim.accentHex}33`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <div className="relative w-24 h-24 rounded-xl overflow-hidden border border-white/15 bg-[#060911]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolveChampionImageUrl(champ.icon)}
+                        alt={champ.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <p className="mt-2.5 font-[family-name:var(--font-cinzel)] text-base font-bold text-[#F0E6D2]">
+                      {champ.name}
+                    </p>
+                    <p className="text-[11px] text-[#8E897E] capitalize line-clamp-1">
+                      {champ.title}
+                    </p>
+
+                    <div className="mt-3 w-full">
+                      {claim ? (
+                        <div
+                          className="w-full py-1.5 px-2.5 rounded-lg text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5"
+                          style={{
+                            backgroundColor: `${claim.accentHex}22`,
+                            color: claim.accentHex,
+                            border: `1px solid ${claim.accentHex}66`,
+                          }}
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span className="truncate">{claim.playerName}</span>
+                        </div>
+                      ) : canClick && nextDictatorTarget ? (
+                        <div
+                          className="w-full py-1.5 px-2.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition group-hover:brightness-110"
+                          style={{
+                            backgroundColor: `${nextDictatorTarget.accentHex}20`,
+                            color: nextDictatorTarget.accentHex,
+                            border: `1px solid ${nextDictatorTarget.accentHex}55`,
+                          }}
+                        >
+                          Dar para {nextDictatorTarget.playerName}
+                        </div>
+                      ) : (
+                        <div className="w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium text-[#6E6B64] border border-white/8 bg-white/3">
+                          Disponível
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {allChairsClaimed && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="mt-6 w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#8A672C] via-[#D4B678] to-[#8A672C] text-[#090D16] font-[family-name:var(--font-cinzel)] text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] shadow-[0_0_30px_rgba(200,170,110,0.35)] hover:brightness-110 active:scale-[0.985] transition cursor-pointer"
+              >
+                Confirmar Escolhas
+              </button>
+            )}
+          </>
+        )}
       </div>
     </div>
   );
@@ -387,11 +566,12 @@ const BANNER_COPY: Record<
   },
   "forced-build": {
     title: "BUILD FORÇADA — Itens travados",
-    subtitle: "Clique aqui ou em Itens no card para ver sua build obrigatória",
+    subtitle:
+      "Clique em Ver Build do Desafio no seu card para ver seus 6 itens (sem Prismáticos)",
   },
-  "role-swap": {
-    title: "TROCA DE PAPEL — Build invertida",
-    subtitle: "Clique aqui ou em Itens no card para ver sua build invertida",
+  dictator: {
+    title: "O DITADOR — Sem Reroll",
+    subtitle: "Um jogador decidiu o campeão dos outros 2 · sem reroll",
   },
 };
 
@@ -425,8 +605,8 @@ export function SurpriseEventActiveBanner({
           {eventId === "forced-build" && (
             <Hammer className="w-5 h-5 text-[#7CF3E8]" />
           )}
-          {eventId === "role-swap" && (
-            <Shuffle className="w-5 h-5 text-[#7CF3E8]" />
+          {eventId === "dictator" && (
+            <Crown className="w-5 h-5 text-[#7CF3E8]" />
           )}
         </div>
         <div className="min-w-0">

@@ -122,7 +122,7 @@ export function ArenaPage() {
               onRollSolo={room.handleRollSolo}
             />
 
-            {room.activeSurpriseEvent && (
+            {room.activeSurpriseEvent && room.showSurpriseBanner && (
               <SurpriseEventActiveBanner
                 eventId={room.activeSurpriseEvent}
                 onReopen={() => room.setShowSurpriseModal(true)}
@@ -225,11 +225,7 @@ export function ArenaPage() {
           playerAccentHex={buildTarget.player.accentHex}
           champion={buildTarget.champion}
           build={room.lockedBuilds[buildTarget.player.id]!}
-          eventTitle={
-            room.activeSurpriseEvent === "role-swap"
-              ? "Troca de Papel"
-              : "Build Forçada"
-          }
+          eventTitle="Build Forçada"
           onClose={() => setBuildTarget(null)}
         />
       )}
@@ -242,7 +238,9 @@ export function ArenaPage() {
         chairChampions={room.chairChampions}
         chairClaims={room.chairClaims}
         mySlotId={room.myPlayerId}
+        dictatorSlotId={room.dictatorSlotId}
         onClaimChair={room.handleClaimChair}
+        onAssignDictator={room.handleAssignDictator}
       />
 
       {!room.loadingChamps &&

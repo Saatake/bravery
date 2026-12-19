@@ -108,8 +108,14 @@ export function RandomBuildModal({
           ))}
         </div>
 
+        {/* Prismatic note */}
+        <p className="mt-4 rounded-lg border border-white/10 bg-[#060A14]/80 px-3 py-2 text-center text-[11px] text-[#A09B8C]">
+          Sem itens Prismáticos — quando pegar um Prismático no jogo, você
+          escolhe qual item acima substituir.
+        </p>
+
         {/* Footer (no reroll build button!) */}
-        <div className="mt-6 flex items-center justify-between gap-2.5 pt-4 border-t border-white/10">
+        <div className="mt-4 flex items-center justify-between gap-2.5 pt-4 border-t border-white/10">
           <a
             href={getOpggArenaUrl(champion.id)}
             target="_blank"

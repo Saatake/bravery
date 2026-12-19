@@ -40,7 +40,7 @@ const ALL_SURPRISE_EVENTS: SurpriseEventId[] = [
   "stat-anvils-only",
   "musical-chairs",
   "forced-build",
-  "role-swap",
+  "dictator",
 ];
 
 function pickRandomSurpriseEvent(
@@ -139,12 +139,13 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   const [revealedChamps, setRevealedChamps] = useState<
     Record<string, Champion | null>
   >({});
+  const [itemsCatalog, setItemsCatalog] = useState<ArenaItem[]>([]);
+  const [buildSeed, setBuildSeed] = useState<string>("init");
   const [activeSurpriseEvent, setActiveSurpriseEvent] =
     useState<SurpriseEventId | null>(null);
+  const [dictatorSlotId, setDictatorSlotId] = useState<string | null>(null);
   const [showSurpriseModal, setShowSurpriseModal] = useState(false);
-  const [lockedBuilds, setLockedBuilds] = useState<
-    Record<string, GeneratedArenaBuild>
-  >({});
+  const [showSurpriseBanner, setShowSurpriseBanner] = useState(true);
   const [chairChampions, setChairChampions] = useState<Champion[]>([]);
   const [chairClaims, setChairClaims] = useState<ChairClaimMap>({});
   const [needsNickname, setNeedsNickname] = useState(false);
@@ -154,7 +155,6 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   const jobCounterRef = useRef(1);
   const lastSpinEventIdRef = useRef<string | null>(null);
   const championsRef = useRef<Champion[]>([]);
-  const itemsCatalogRef = useRef<ArenaItem[]>([]);
   const roomRef = useRef<SessionRoomDto | null>(null);
   const myNameRef = useRef<string | null>(null);
   const lastChairClaimCountRef = useRef(0);
@@ -173,7 +173,7 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { items?: ArenaItem[] } | null) => {
         if (!cancelled && Array.isArray(data?.items)) {
-          itemsCatalogRef.current = data.items;
+          setItemsCatalog(data.items);
         }
       })
       .catch(() => {});
@@ -192,6 +192,10 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   const applyRoomUpdate = useCallback((next: SessionRoomDto) => {
     setRoom(next);
 
+    if (next.surpriseEventSeed) {
+      setBuildSeed(next.surpriseEventSeed);
+    }
+
     const spinEvt = next.lastSpinEvent;
     if (spinEvt && spinEvt.eventId !== lastSpinEventIdRef.current) {
       lastSpinEventIdRef.current = spinEvt.eventId;
@@ -201,12 +205,33 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
 
       if (spinEvt.type === "all") {
         if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
+        setBuildSeed(next.surpriseEventSeed ?? spinEvt.eventId);
         setShowSurpriseModal(false);
+        setShowSurpriseBanner(true);
         setActiveSurpriseEvent(null);
-        setLockedBuilds({});
+        setDictatorSlotId(next.dictatorSlotId ?? null);
         setChairChampions([]);
         setChairClaims({});
         lastChairClaimCountRef.current = 0;
+
+        // O Ditador nao usa roleta: abre direto os 3 campeoes aleatorios pro Ditador escolher!
+        if (spinEvt.surpriseEvent === "dictator") {
+          pendingSurpriseRef.current = null;
+          const rolled = next.slots
+            .map((s) => spinEvt.winners[s.slotId])
+            .filter((c): c is Champion => Boolean(c));
+          const synced: Record<string, Champion | null> = {};
+          for (const slot of next.slots) {
+            synced[slot.slotId] = slot.currentChampion;
+          }
+          setRevealedChamps(synced);
+          setChairChampions(rolled);
+          setActiveSurpriseEvent("dictator");
+          setShowSurpriseModal(true);
+          soundEngine.playSurpriseAnvil();
+          return;
+        }
+
         pendingSurpriseRef.current = spinEvt.surpriseEvent ?? null;
 
         const durations = [2500, 3350, 4200];
@@ -269,12 +294,19 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
 
     if (next.activeSurpriseEvent === null) {
       setShowSurpriseModal(false);
+      setShowSurpriseBanner(false);
       setActiveSurpriseEvent(null);
-      setLockedBuilds({});
+      setDictatorSlotId(null);
       setChairChampions([]);
       setChairClaims({});
       lastChairClaimCountRef.current = 0;
-    } else if (next.activeSurpriseEvent === "musical-chairs") {
+    } else if (
+      next.activeSurpriseEvent === "musical-chairs" ||
+      next.activeSurpriseEvent === "dictator"
+    ) {
+      if (next.dictatorSlotId !== undefined) {
+        setDictatorSlotId(next.dictatorSlotId ?? null);
+      }
       if (Array.isArray(next.chairChampions) && next.chairChampions.length > 0) {
         setChairChampions(next.chairChampions);
       }
@@ -409,6 +441,18 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
         if (cancelled) return;
 
         lastSpinEventIdRef.current = initialRoom.lastSpinEvent?.eventId ?? null;
+        if (initialRoom.surpriseEventSeed || initialRoom.lastSpinEvent?.eventId) {
+          setBuildSeed(
+            initialRoom.surpriseEventSeed ??
+              initialRoom.lastSpinEvent?.eventId ??
+              "init"
+          );
+        }
+        if (initialRoom.activeSurpriseEvent) {
+          setActiveSurpriseEvent(initialRoom.activeSurpriseEvent);
+          setDictatorSlotId(initialRoom.dictatorSlotId ?? null);
+          setShowSurpriseBanner(true);
+        }
         const initialChamps: Record<string, Champion | null> = {};
         for (const slot of initialRoom.slots) {
           initialChamps[slot.slotId] = slot.currentChampion;
@@ -538,12 +582,16 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
       lastSurpriseEventRef.current = triggerSurprise;
     }
 
-    const lockRerolls = triggerSurprise === "musical-chairs";
+    const lockRerolls =
+      triggerSurprise === "musical-chairs" || triggerSurprise === "dictator";
+    const mockDictatorSlotId =
+      triggerSurprise === "dictator" ? (mySlotId ?? occupied[0]?.slotId ?? null) : null;
 
     applyRoomUpdate({
       ...room,
       focusedSlotId: null,
       activeSurpriseEvent: triggerSurprise,
+      dictatorSlotId: mockDictatorSlotId,
       slots: room.slots.map((s) =>
         winners[s.slotId]
           ? {
@@ -676,21 +724,7 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
               )
             : [];
 
-          if (triggered === "forced-build" || triggered === "role-swap") {
-            const mode = triggered === "role-swap" ? "inverted" : "coherent";
-            const catalog = itemsCatalogRef.current;
-            const nextBuilds: Record<string, GeneratedArenaBuild> = {};
-            for (const slot of occupied) {
-              if (slot.currentChampion && catalog.length > 0) {
-                nextBuilds[slot.slotId] = generateCoherentArenaBuild(
-                  slot.currentChampion,
-                  catalog,
-                  mode
-                );
-              }
-            }
-            setLockedBuilds(nextBuilds);
-          } else if (triggered === "musical-chairs") {
+          if (triggered === "musical-chairs") {
             setChairChampions(
               occupied
                 .map((s) => s.currentChampion)
@@ -701,6 +735,7 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
 
           soundEngine.playSurpriseAnvil();
           setActiveSurpriseEvent(triggered);
+          setShowSurpriseBanner(true);
           setShowSurpriseModal(true);
         }, 550);
       }
@@ -813,6 +848,113 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     [chairChampions, code, invokeHub, isMockMode, mySlotId]
   );
 
+  const handleAssignDictator = useCallback(
+    (championId: string, targetSlotId: string) => {
+      const currentRoom = roomRef.current;
+      if (!currentRoom) return;
+
+      if (!isMockMode) {
+        invokeHub(
+          "AssignDictatorChampion",
+          code,
+          championId,
+          targetSlotId,
+          mySlotId
+        );
+        return;
+      }
+
+      const targetSlot = currentRoom.slots.find(
+        (s) => s.slotId === targetSlotId && s.isOccupied
+      );
+      if (!targetSlot || !targetSlot.playerName) return;
+
+      soundEngine.playLockIn(targetSlot.index);
+      setChairClaims((prev) => {
+        if (prev[championId]) return prev;
+        if (Object.values(prev).some((v) => v.slotId === targetSlot.slotId)) {
+          return prev;
+        }
+        const nextClaims: ChairClaimMap = {
+          ...prev,
+          [championId]: {
+            slotId: targetSlot.slotId,
+            playerName: targetSlot.playerName!,
+            accentHex: getSlotTheme(targetSlot.index).accentHex,
+          },
+        };
+
+        // Auto-assign last remaining champion to the dictator
+        const activeSlots = currentRoom.slots.filter((s) => s.isOccupied);
+        const unclaimedChamps = chairChampions.filter((c) => !nextClaims[c.id]);
+        const unclaimedSlots = activeSlots.filter(
+          (s) => !Object.values(nextClaims).some((c) => c.slotId === s.slotId)
+        );
+        if (unclaimedChamps.length === 1 && unclaimedSlots.length === 1) {
+          const lastChamp = unclaimedChamps[0];
+          const lastSlot = unclaimedSlots[0];
+          nextClaims[lastChamp.id] = {
+            slotId: lastSlot.slotId,
+            playerName: lastSlot.playerName ?? `Jogador ${lastSlot.index + 1}`,
+            accentHex: getSlotTheme(lastSlot.index).accentHex,
+          };
+        }
+
+        if (chairChampions.every((c) => Boolean(nextClaims[c.id]))) {
+          const slotToChamp: Record<string, Champion> = {};
+          for (const c of chairChampions) {
+            const owner = nextClaims[c.id];
+            if (owner) slotToChamp[owner.slotId] = c;
+          }
+          setRevealedChamps((rPrev) => ({ ...rPrev, ...slotToChamp }));
+          setRoom((r) =>
+            r
+              ? {
+                  ...r,
+                  slots: r.slots.map((s) =>
+                    slotToChamp[s.slotId]
+                      ? {
+                          ...s,
+                          currentChampion: slotToChamp[s.slotId],
+                          rerollsLeft: 0,
+                        }
+                      : s
+                  ),
+                }
+              : r
+          );
+        }
+
+        return nextClaims;
+      });
+    },
+    [chairChampions, code, invokeHub, isMockMode, mySlotId]
+  );
+
+  // Builds deterministicas (iguais pra todos na sala e reativas mesmo se /api/items carregar depois)
+  const lockedBuilds = useMemo(() => {
+    if (
+      !room ||
+      activeSurpriseEvent !== "forced-build" ||
+      itemsCatalog.length === 0
+    ) {
+      return {} as Record<string, GeneratedArenaBuild>;
+    }
+    const result: Record<string, GeneratedArenaBuild> = {};
+    for (const slot of room.slots) {
+      const champ = revealedChamps[slot.slotId] ?? slot.currentChampion;
+      if (slot.isOccupied && champ) {
+        result[slot.slotId] = generateCoherentArenaBuild(
+          champ,
+          itemsCatalog,
+          "coherent",
+          `${buildSeed}:${slot.slotId}:${champ.id}`
+        );
+      }
+    }
+    return result;
+  }, [activeSurpriseEvent, buildSeed, itemsCatalog, revealedChamps, room]);
+
   const surprisePlayerBuilds: SurprisePlayerBuildEntry[] = useMemo(() => {
     if (!room) return [];
     return room.slots
@@ -869,8 +1011,8 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
       });
       setRevealedChamps({});
       setShowSurpriseModal(false);
+      setShowSurpriseBanner(false);
       setActiveSurpriseEvent(null);
-      setLockedBuilds({});
       setChairChampions([]);
       setChairClaims({});
       lastChairClaimCountRef.current = 0;
@@ -1009,8 +1151,10 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     anySpinning,
     revealedChamps,
     activeSurpriseEvent,
+    dictatorSlotId,
     showSurpriseModal,
     setShowSurpriseModal,
+    showSurpriseBanner,
     lockedBuilds,
     surprisePlayerBuilds,
     chairChampions,
@@ -1021,12 +1165,10 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     setNeedsNickname,
     handleConfirmNickname,
     handleClaimChair,
+    handleAssignDictator,
     dismissSurpriseEvent: () => {
       setShowSurpriseModal(false);
-      setActiveSurpriseEvent(null);
-      setLockedBuilds({});
-      setChairChampions([]);
-      setChairClaims({});
+      setShowSurpriseBanner(false);
     },
     handleSimulatePlayerJoin,
     handleRollAll,
