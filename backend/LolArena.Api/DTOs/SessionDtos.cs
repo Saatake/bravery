@@ -39,7 +39,8 @@ public sealed record PlayerSlotDto(
     bool IsFixed,
     ChampionInfo? CurrentChampion,
     List<ChampionInfo> History,
-    int RerollsLeft
+    int RerollsLeft,
+    bool IsConnected = false
 );
 
 public sealed record BanlistFilterDto(

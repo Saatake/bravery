@@ -8,16 +8,26 @@ import {
   ChampionClass,
   championMatchesFilterClass,
 } from "@/entities/champion";
+import {
+  ArenaItem,
+  generateCoherentArenaBuild,
+  GeneratedArenaBuild,
+} from "@/entities/item";
 import { MatchOutcome, MatchRecord } from "@/entities/match";
 import {
   createPlayerMap,
   DEFAULT_REROLLS,
+  PLAYERS,
   PlayerConfig,
   PlayerId,
 } from "@/entities/player";
 import { StorageMode } from "@/entities/room";
-import { SessionRoomDto } from "@/entities/session";
+import { getSlotTheme, SessionRoomDto, SurpriseEventId } from "@/entities/session";
 import { PRIVATE_TOKEN_STORAGE_KEY } from "@/features/auth";
+import type {
+  ChairClaimMap,
+  SurprisePlayerBuildEntry,
+} from "@/features/challenge-mode";
 import { buildRouletteStrip, SpinJob } from "@/features/roulette";
 import {
   createArenaHubConnection,
@@ -98,10 +108,61 @@ export function useArenaRoom() {
     champion: Champion;
   } | null>(null);
 
+  // Identidade ao vivo (quem ja escolheu some da lista pros outros)
+  const [connectedSlots, setConnectedSlots] = useState<
+    Record<PlayerId, boolean>
+  >(() => createPlayerMap(() => false));
+  const [myPlayerId, setMyPlayerId] = useState<PlayerId | null>(null);
+  const [isSpectator, setIsSpectator] = useState(false);
+  const [claimingIdentity, setClaimingIdentity] = useState(false);
+  const [identityError, setIdentityError] = useState<string | null>(null);
+
+  // Eventos Surpresa (Bigorna, Troca de Cadeiras, Build Forcada, Troca de Papel)
+  const [activeSurpriseEvent, setActiveSurpriseEvent] =
+    useState<SurpriseEventId | null>(null);
+  const [showSurpriseModal, setShowSurpriseModal] = useState(false);
+  const [lockedBuilds, setLockedBuilds] = useState<
+    Partial<Record<PlayerId, GeneratedArenaBuild>>
+  >({});
+  const [chairChampions, setChairChampions] = useState<Champion[]>([]);
+  const [chairClaims, setChairClaims] = useState<ChairClaimMap>({});
+
   const connectionRef = useRef<signalR.HubConnection | null>(null);
   const jobCounterRef = useRef(1);
   const lastSpinEventIdRef = useRef<string | null>(null);
   const championsRef = useRef<Champion[]>([]);
+  const itemsCatalogRef = useRef<ArenaItem[]>([]);
+  const myPlayerIdRef = useRef<PlayerId | null>(null);
+  const currentChampsRef = useRef<Record<PlayerId, Champion | null>>(
+    createPlayerMap<Champion | null>(() => null)
+  );
+  const pendingSurpriseRef = useRef<SurpriseEventId | null>(null);
+  const surpriseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastChairClaimCountRef = useRef(0);
+
+  useEffect(() => {
+    myPlayerIdRef.current = myPlayerId;
+  }, [myPlayerId]);
+
+  useEffect(() => {
+    currentChampsRef.current = currentChamps;
+  }, [currentChamps]);
+
+  // Pre-fetch catalogo de itens do Arena para Build Forcada & Troca de Papel
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/items")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { items?: ArenaItem[] } | null) => {
+        if (!cancelled && Array.isArray(data?.items)) {
+          itemsCatalogRef.current = data.items;
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const showTempWarning = useCallback((msg: string) => {
     setWarningMsg(msg);
@@ -115,6 +176,7 @@ export function useArenaRoom() {
     const nextHistory = createPlayerMap<Champion[]>(() => []);
     const nextRerolls = createPlayerMap(() => DEFAULT_REROLLS);
     const nextChamps = createPlayerMap<Champion | null>(() => null);
+    const nextConnected = createPlayerMap(() => false);
 
     for (const slot of next.slots) {
       if (!isPlayerId(slot.slotId)) continue;
@@ -122,8 +184,10 @@ export function useArenaRoom() {
       nextRerolls[slot.slotId] =
         typeof slot.rerollsLeft === "number" ? slot.rerollsLeft : DEFAULT_REROLLS;
       nextChamps[slot.slotId] = slot.currentChampion ?? null;
+      nextConnected[slot.slotId] = Boolean(slot.isConnected);
     }
 
+    setConnectedSlots(nextConnected);
     setHistory(nextHistory);
     setRerolls(nextRerolls);
     setFocusedPlayerId(isPlayerId(next.focusedSlotId) ? next.focusedSlotId : null);
@@ -138,6 +202,9 @@ export function useArenaRoom() {
     if (initial) {
       lastSpinEventIdRef.current = next.lastSpinEvent?.eventId ?? null;
       setCurrentChamps(nextChamps);
+      if (next.activeSurpriseEvent) {
+        setActiveSurpriseEvent(next.activeSurpriseEvent);
+      }
       return;
     }
 
@@ -150,6 +217,15 @@ export function useArenaRoom() {
       soundEngine.playRollStart();
 
       if (spinEvt.type === "all") {
+        if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
+        setShowSurpriseModal(false);
+        setActiveSurpriseEvent(null);
+        setLockedBuilds({});
+        setChairChampions([]);
+        setChairClaims({});
+        lastChairClaimCountRef.current = 0;
+        pendingSurpriseRef.current = spinEvt.surpriseEvent ?? null;
+
         const durations = [2500, 3350, 4200];
         const nextJobs = createPlayerMap<SpinJob | null>(() => null);
         const nextSpinning = createPlayerMap(() => false);
@@ -202,6 +278,35 @@ export function useArenaRoom() {
     }
 
     setCurrentChamps(nextChamps);
+
+    if (next.activeSurpriseEvent === null) {
+      setShowSurpriseModal(false);
+      setActiveSurpriseEvent(null);
+      setLockedBuilds({});
+      setChairChampions([]);
+      setChairClaims({});
+      lastChairClaimCountRef.current = 0;
+    } else if (next.activeSurpriseEvent === "musical-chairs") {
+      if (Array.isArray(next.chairChampions) && next.chairChampions.length > 0) {
+        setChairChampions(next.chairChampions);
+      }
+      if (next.chairClaims) {
+        const mapped: ChairClaimMap = {};
+        const entries = Object.entries(next.chairClaims);
+        for (const [champId, claim] of entries) {
+          mapped[champId] = {
+            slotId: claim.slotId,
+            playerName: claim.playerName,
+            accentHex: getSlotTheme(claim.slotIndex).accentHex,
+          };
+        }
+        if (entries.length > lastChairClaimCountRef.current) {
+          soundEngine.playLockIn(entries.length - 1);
+        }
+        lastChairClaimCountRef.current = entries.length;
+        setChairClaims(mapped);
+      }
+    }
   }, []);
 
   // Verifica sessao salva no localStorage contra /api/auth/verify no backend C#
@@ -319,6 +424,13 @@ export function useArenaRoom() {
               authToken
             );
             if (!cancelled) applyRoomUpdate(rejoined, true);
+            if (!cancelled && myPlayerIdRef.current) {
+              await connection.invoke(
+                "ClaimSlot",
+                PRIVATE_ROOM_CODE,
+                myPlayerIdRef.current
+              );
+            }
           } catch {
             // Reconexao silenciosa
           }
@@ -464,11 +576,110 @@ export function useArenaRoom() {
 
   const handleSpinComplete = useCallback(
     (playerId: PlayerId, winner: Champion) => {
-      setCurrentChamps((prev) => ({ ...prev, [playerId]: winner }));
-      setSpinning((prev) => ({ ...prev, [playerId]: false }));
+      setCurrentChamps((prev) => {
+        const updated = { ...prev, [playerId]: winner };
+        currentChampsRef.current = updated;
+        return updated;
+      });
+      setSpinning((prev) => {
+        const next = { ...prev, [playerId]: false };
+        const stillSpinning = Object.values(next).some(Boolean);
+        if (!stillSpinning && pendingSurpriseRef.current) {
+          const triggered = pendingSurpriseRef.current;
+          pendingSurpriseRef.current = null;
+          if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
+          surpriseTimerRef.current = setTimeout(() => {
+            const champs = currentChampsRef.current;
+            if (triggered === "forced-build" || triggered === "role-swap") {
+              const mode = triggered === "role-swap" ? "inverted" : "coherent";
+              const catalog = itemsCatalogRef.current;
+              const nextBuilds: Partial<Record<PlayerId, GeneratedArenaBuild>> =
+                {};
+              for (const p of PLAYERS) {
+                const c = champs[p.id];
+                if (c && catalog.length > 0) {
+                  nextBuilds[p.id] = generateCoherentArenaBuild(
+                    c,
+                    catalog,
+                    mode
+                  );
+                }
+              }
+              setLockedBuilds(nextBuilds);
+            } else if (triggered === "musical-chairs") {
+              setChairChampions(
+                PLAYERS.map((p) => champs[p.id]).filter((c): c is Champion =>
+                  Boolean(c)
+                )
+              );
+              setChairClaims({});
+            }
+            soundEngine.playSurpriseAnvil();
+            setActiveSurpriseEvent(triggered);
+            setShowSurpriseModal(true);
+          }, 550);
+        }
+        return next;
+      });
     },
     []
   );
+
+  const handleClaimIdentity = useCallback(async (playerId: PlayerId) => {
+    const conn = connectionRef.current;
+    if (!conn || conn.state !== signalR.HubConnectionState.Connected) {
+      setIdentityError("Conexão ao vivo ainda não está pronta. Tente novamente.");
+      return;
+    }
+    setClaimingIdentity(true);
+    setIdentityError(null);
+    try {
+      await conn.invoke("ClaimSlot", PRIVATE_ROOM_CODE, playerId);
+      setMyPlayerId(playerId);
+      setIsSpectator(false);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Este jogador já foi escolhido.";
+      setIdentityError(msg.replace(/^.*HubException:\s*/i, ""));
+    } finally {
+      setClaimingIdentity(false);
+    }
+  }, []);
+
+  const handleSwitchIdentity = useCallback(async () => {
+    const conn = connectionRef.current;
+    if (conn && conn.state === signalR.HubConnectionState.Connected) {
+      try {
+        await conn.invoke("ReleaseSlot", PRIVATE_ROOM_CODE);
+      } catch {
+        // Ignora erro ao liberar
+      }
+    }
+    setMyPlayerId(null);
+    setIsSpectator(false);
+    setIdentityError(null);
+  }, []);
+
+  const handleClaimChair = useCallback(
+    (championId: string) => {
+      if (!myPlayerId) {
+        showTempWarning("Escolha quem você é primeiro para pegar um campeão!");
+        return;
+      }
+      invokeHub("ClaimChairChampion", PRIVATE_ROOM_CODE, championId, myPlayerId);
+    },
+    [invokeHub, myPlayerId, showTempWarning]
+  );
+
+  const surprisePlayerBuilds: SurprisePlayerBuildEntry[] = useMemo(() => {
+    return PLAYERS.filter((p) => Boolean(currentChamps[p.id])).map((p) => ({
+      slotId: p.id,
+      playerName: p.name,
+      accentHex: p.accentHex,
+      champion: currentChamps[p.id]!,
+      build: lockedBuilds[p.id] ?? null,
+    }));
+  }, [currentChamps, lockedBuilds]);
 
   const handleRecordMatch = useCallback(
     async (outcome: MatchOutcome) => {
@@ -710,6 +921,30 @@ export function useArenaRoom() {
     warningMsg,
     splashPreview,
     setSplashPreview,
+    connectedSlots,
+    myPlayerId,
+    isSpectator,
+    setIsSpectator,
+    claimingIdentity,
+    identityError,
+    handleClaimIdentity,
+    handleSwitchIdentity,
+    activeSurpriseEvent,
+    showSurpriseModal,
+    setShowSurpriseModal,
+    lockedBuilds,
+    surprisePlayerBuilds,
+    chairChampions,
+    chairClaims,
+    handleClaimChair,
+    dismissSurpriseEvent: () => {
+      setShowSurpriseModal(false);
+      setActiveSurpriseEvent(null);
+      setLockedBuilds({});
+      setChairChampions([]);
+      setChairClaims({});
+      lastChairClaimCountRef.current = 0;
+    },
     handleLoginSuccess,
     handleLogout,
     handleRollAll,

@@ -2,6 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import { Champion } from "@/entities/champion";
+import { GeneratedArenaBuild } from "@/entities/item";
 import { PLAYERS, PlayerConfig, PlayerId } from "@/entities/player";
 import { PlayerRouletteCard, SpinJob } from "@/features/roulette";
 
@@ -13,11 +14,13 @@ interface ArenaStageProps {
   spinJobs: Record<PlayerId, SpinJob | null>;
   spinning: Record<PlayerId, boolean>;
   canRoll: boolean;
+  lockedBuilds?: Partial<Record<PlayerId, GeneratedArenaBuild>>;
   onExitFocus: () => void;
   onSpinComplete: (playerId: PlayerId, winner: Champion) => void;
   onRollSolo: (playerId: PlayerId) => void;
   onReroll: (playerId: PlayerId) => void;
   onPreviewSplash: (player: PlayerConfig, champion: Champion) => void;
+  onOpenRandomBuild?: (player: PlayerConfig, champion: Champion) => void;
 }
 
 export function ArenaStage({
@@ -28,11 +31,13 @@ export function ArenaStage({
   spinJobs,
   spinning,
   canRoll,
+  lockedBuilds,
   onExitFocus,
   onSpinComplete,
   onRollSolo,
   onReroll,
   onPreviewSplash,
+  onOpenRandomBuild,
 }: ArenaStageProps) {
   if (focusedPlayerId) {
     const focusedIdx = PLAYERS.findIndex((p) => p.id === focusedPlayerId);
@@ -81,6 +86,9 @@ export function ArenaStage({
             onRollSolo={onRollSolo}
             onReroll={onReroll}
             onPreviewSplash={onPreviewSplash}
+            onOpenRandomBuild={
+              lockedBuilds?.[focusedPlayer.id] ? onOpenRandomBuild : undefined
+            }
           />
         </div>
       </section>
@@ -104,6 +112,9 @@ export function ArenaStage({
           onRollSolo={onRollSolo}
           onReroll={onReroll}
           onPreviewSplash={onPreviewSplash}
+          onOpenRandomBuild={
+            lockedBuilds?.[player.id] ? onOpenRandomBuild : undefined
+          }
         />
       ))}
     </section>

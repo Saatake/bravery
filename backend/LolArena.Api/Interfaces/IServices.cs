@@ -16,6 +16,8 @@ public interface ISessionService
     SessionRoomDto SetChallenge(string code, string? challengeId);
     SessionRoomDto ShuffleChallenge(string code);
     SessionRoomDto SetFocusedSlot(string code, string? slotId);
+    SessionRoomDto ClaimSlot(string code, string slotId, string connectionId);
+    SessionRoomDto ReleaseSlot(string code, string connectionId);
     SessionRoomDto ClaimChairChampion(string code, string championId, string connectionId, string? explicitSlotId = null);
     SessionRoomDto ClearTable(string code);
 }

@@ -6,6 +6,7 @@ export interface SessionSlotDto {
   playerName: string | null;
   isOccupied: boolean;
   isFixed: boolean;
+  isConnected?: boolean;
   currentChampion: Champion | null;
   history: Champion[];
   rerollsLeft: number;

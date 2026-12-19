@@ -105,21 +105,25 @@ public sealed class SessionService : ISessionService
     }
 
     // Libera o slot quando o jogador desconecta do SignalR para voltar ao placeholder
+    // Na sala privada, apenas desvincula o ConnectionId para o nome voltar a ficar disponivel na escolha
     public (string Code, SessionRoomDto Room)? LeaveByConnection(string connectionId)
     {
         lock (_syncLock)
         {
             foreach (var room in _repository.GetAll())
             {
-                if (room.Mode == SessionMode.PrivateFriends)
-                {
-                    continue;
-                }
-
                 var slot = room.Slots.FirstOrDefault(s => s.ConnectionId == connectionId);
                 if (slot is null)
                 {
                     continue;
+                }
+
+                if (room.Mode == SessionMode.PrivateFriends)
+                {
+                    slot.ConnectionId = null;
+                    room.UpdatedAt = DateTimeOffset.UtcNow;
+                    _repository.Save(room);
+                    return (room.Code, ToDto(room));
                 }
 
                 slot.ConnectionId = null;
@@ -326,6 +330,47 @@ public sealed class SessionService : ISessionService
         {
             var room = RequireRoom(code);
             room.FocusedSlotId = string.IsNullOrWhiteSpace(slotId) ? null : slotId;
+            room.UpdatedAt = DateTimeOffset.UtcNow;
+            _repository.Save(room);
+            return ToDto(room);
+        }
+    }
+
+    // Vincula a conexao SignalR a um slot fixo (Kim, Edinho ou Joao Pedro) para saber quem e quem
+    public SessionRoomDto ClaimSlot(string code, string slotId, string connectionId)
+    {
+        lock (_syncLock)
+        {
+            var room = RequireRoom(code);
+            var target = room.Slots.FirstOrDefault(s => s.SlotId == slotId)
+                ?? throw new KeyNotFoundException("Jogador nao encontrado na sala.");
+
+            if (!string.IsNullOrWhiteSpace(target.ConnectionId) && target.ConnectionId != connectionId)
+            {
+                throw new InvalidOperationException($"{target.PlayerName ?? "Este jogador"} já foi escolhido por outra pessoa.");
+            }
+
+            foreach (var prev in room.Slots.Where(s => s.ConnectionId == connectionId))
+            {
+                prev.ConnectionId = null;
+            }
+
+            target.ConnectionId = connectionId;
+            room.UpdatedAt = DateTimeOffset.UtcNow;
+            _repository.Save(room);
+            return ToDto(room);
+        }
+    }
+
+    public SessionRoomDto ReleaseSlot(string code, string connectionId)
+    {
+        lock (_syncLock)
+        {
+            var room = RequireRoom(code);
+            foreach (var prev in room.Slots.Where(s => s.ConnectionId == connectionId))
+            {
+                prev.ConnectionId = null;
+            }
             room.UpdatedAt = DateTimeOffset.UtcNow;
             _repository.Save(room);
             return ToDto(room);
@@ -566,7 +611,8 @@ public sealed class SessionService : ISessionService
                 s.IsFixed,
                 s.CurrentChampion,
                 s.History.ToList(),
-                s.RerollsLeft
+                s.RerollsLeft,
+                !string.IsNullOrWhiteSpace(s.ConnectionId)
             )).ToList(),
             new BanlistFilterDto(
                 room.Filters.ExcludedClasses.ToList(),

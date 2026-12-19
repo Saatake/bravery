@@ -1,9 +1,16 @@
 "use client";
 
-import { Loader2, ShieldAlert } from "lucide-react";
-import { SplashPreviewModal } from "@/entities/champion";
-import { LoginGate } from "@/features/auth";
-import { ChallengeBanner } from "@/features/challenge-mode";
+import { useState } from "react";
+import { Loader2, ShieldAlert, UserCheck } from "lucide-react";
+import { Champion, SplashPreviewModal } from "@/entities/champion";
+import { PLAYERS, PlayerConfig } from "@/entities/player";
+import { LoginGate, WhoAreYouModal } from "@/features/auth";
+import { RandomBuildModal } from "@/features/build-generator";
+import {
+  ChallengeBanner,
+  SurpriseEventActiveBanner,
+  SurpriseEventModal,
+} from "@/features/challenge-mode";
 import { ActiveBanlistBar, FilterDrawer } from "@/features/champion-filters";
 import { MatchRecorderBar } from "@/features/record-match";
 import { CommandBar } from "@/features/roulette";
@@ -14,6 +21,14 @@ import { useArenaRoom } from "../model/useArenaRoom";
 
 export function ArenaPage() {
   const room = useArenaRoom();
+  const [buildTarget, setBuildTarget] = useState<{
+    player: PlayerConfig;
+    champion: Champion;
+  } | null>(null);
+
+  const myPlayer = room.myPlayerId
+    ? PLAYERS.find((p) => p.id === room.myPlayerId) ?? null
+    : null;
 
   if (room.authStatus === "checking") {
     return (
@@ -67,6 +82,37 @@ export function ArenaPage() {
 
         {!room.loadingChamps && !room.loadError && (
           <>
+            {(myPlayer || room.isSpectator) && (
+              <div className="flex items-center justify-end -mb-3">
+                <button
+                  type="button"
+                  onClick={room.handleSwitchIdentity}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#0A101D]/85 px-3 py-1 text-[11px] font-medium text-[#A09B8C] hover:border-[#C8AA6E]/45 hover:text-[#F0E6D2] transition cursor-pointer"
+                >
+                  <UserCheck
+                    className="w-3.5 h-3.5"
+                    style={{
+                      color: myPlayer ? myPlayer.accentHex : "#8E897E",
+                    }}
+                  />
+                  <span>
+                    {myPlayer ? (
+                      <>
+                        Você:{" "}
+                        <strong style={{ color: myPlayer.accentHex }}>
+                          {myPlayer.name}
+                        </strong>
+                      </>
+                    ) : (
+                      "Espectador"
+                    )}
+                  </span>
+                  <span className="text-[#5B5A56]">·</span>
+                  <span className="underline underline-offset-2">Trocar</span>
+                </button>
+              </div>
+            )}
+
             <CommandBar
               anySpinning={room.anySpinning}
               spinning={room.spinning}
@@ -75,6 +121,14 @@ export function ArenaPage() {
               onRollAll={room.handleRollAll}
               onRollSolo={room.handleRollSolo}
             />
+
+            {room.activeSurpriseEvent && (
+              <SurpriseEventActiveBanner
+                eventId={room.activeSurpriseEvent}
+                onReopen={() => room.setShowSurpriseModal(true)}
+                onDismiss={room.dismissSurpriseEvent}
+              />
+            )}
 
             {room.activeChallenge && (
               <ChallengeBanner
@@ -101,12 +155,16 @@ export function ArenaPage() {
               spinJobs={room.spinJobs}
               spinning={room.spinning}
               canRoll={room.availableChampions.length > 0}
+              lockedBuilds={room.lockedBuilds}
               onExitFocus={() => room.setFocusedPlayerId(null)}
               onSpinComplete={room.handleSpinComplete}
               onRollSolo={room.handleRollSolo}
               onReroll={room.handleReroll}
               onPreviewSplash={(player, champion) =>
                 room.setSplashPreview({ player, champion })
+              }
+              onOpenRandomBuild={(player, champion) =>
+                setBuildTarget({ player, champion })
               }
             />
 
@@ -160,6 +218,45 @@ export function ArenaPage() {
           onClose={() => room.setSplashPreview(null)}
         />
       )}
+
+      {buildTarget && room.lockedBuilds[buildTarget.player.id] && (
+        <RandomBuildModal
+          playerName={buildTarget.player.name}
+          playerAccentHex={buildTarget.player.accentHex}
+          champion={buildTarget.champion}
+          build={room.lockedBuilds[buildTarget.player.id]!}
+          eventTitle={
+            room.activeSurpriseEvent === "role-swap"
+              ? "Troca de Papel"
+              : "Build Forçada"
+          }
+          onClose={() => setBuildTarget(null)}
+        />
+      )}
+
+      <SurpriseEventModal
+        eventId={room.activeSurpriseEvent}
+        open={room.showSurpriseModal}
+        onClose={() => room.setShowSurpriseModal(false)}
+        playerBuilds={room.surprisePlayerBuilds}
+        chairChampions={room.chairChampions}
+        chairClaims={room.chairClaims}
+        mySlotId={room.myPlayerId}
+        onClaimChair={room.handleClaimChair}
+      />
+
+      {!room.loadingChamps &&
+        !room.loadError &&
+        !room.myPlayerId &&
+        !room.isSpectator && (
+          <WhoAreYouModal
+            connectedSlots={room.connectedSlots}
+            claiming={room.claimingIdentity}
+            errorMsg={room.identityError}
+            onClaim={room.handleClaimIdentity}
+            onSpectate={() => room.setIsSpectator(true)}
+          />
+        )}
     </div>
   );
 }

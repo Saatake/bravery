@@ -147,6 +147,8 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
   >({});
   const [chairChampions, setChairChampions] = useState<Champion[]>([]);
   const [chairClaims, setChairClaims] = useState<ChairClaimMap>({});
+  const [needsNickname, setNeedsNickname] = useState(false);
+  const [myNickname, setMyNickname] = useState<string>("");
 
   const connectionRef = useRef<signalR.HubConnection | null>(null);
   const jobCounterRef = useRef(1);
@@ -299,12 +301,20 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     let cancelled = false;
 
     const storedName = readSessionJson<string>(NICKNAME_STORAGE_KEY);
+    const hasExplicitName = Boolean(
+      initialNameFromQuery?.trim() || storedName?.trim()
+    );
     const chosenName =
       initialNameFromQuery?.trim() ||
       storedName?.trim() ||
       generateRandomNickname();
     myNameRef.current = chosenName;
-    writeSessionJson(NICKNAME_STORAGE_KEY, chosenName);
+    setMyNickname(chosenName);
+    if (!hasExplicitName) {
+      setNeedsNickname(true);
+    } else {
+      writeSessionJson(NICKNAME_STORAGE_KEY, chosenName);
+    }
 
     if (isMockMode) {
       async function bootMock() {
@@ -928,6 +938,49 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     });
   }, []);
 
+  const handleConfirmNickname = useCallback(
+    async (newName: string) => {
+      const cleaned = newName.trim();
+      if (!cleaned) return;
+      myNameRef.current = cleaned;
+      setMyNickname(cleaned);
+      setNeedsNickname(false);
+      writeSessionJson(NICKNAME_STORAGE_KEY, cleaned);
+
+      if (isMockMode) {
+        setRoom((prev) =>
+          prev
+            ? {
+                ...prev,
+                slots: prev.slots.map((s) =>
+                  s.slotId === mySlotId || s.index === 0
+                    ? { ...s, isOccupied: true, playerName: cleaned }
+                    : s
+                ),
+              }
+            : prev
+        );
+        return;
+      }
+
+      const conn = connectionRef.current;
+      if (conn && conn.state === signalR.HubConnectionState.Connected) {
+        try {
+          const updated = await conn.invoke<SessionRoomDto>(
+            "JoinSession",
+            code,
+            cleaned,
+            null
+          );
+          applyRoomUpdate(updated);
+        } catch {
+          // Ignora falha silenciosa
+        }
+      }
+    },
+    [applyRoomUpdate, code, isMockMode, mySlotId]
+  );
+
   const handleCopyInvite = useCallback(() => {
     navigator.clipboard.writeText(code).then(() => {
       setCopiedInvite(true);
@@ -963,6 +1016,10 @@ export function useSessionRoom(rawCode: string, initialNameFromQuery?: string) {
     chairChampions,
     chairClaims,
     mySlotId,
+    myNickname,
+    needsNickname,
+    setNeedsNickname,
+    handleConfirmNickname,
     handleClaimChair,
     dismissSurpriseEvent: () => {
       setShowSurpriseModal(false);
