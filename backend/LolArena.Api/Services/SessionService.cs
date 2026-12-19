@@ -9,7 +9,7 @@ namespace LolArena.Api.Services;
 public sealed class SessionService : ISessionService
 {
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private const double DefaultSurpriseEventChance = 0.15;
+    private const double DefaultSurpriseEventChance = 1.0;
     private static readonly string[] SurpriseEventIds =
     [
         "stat-anvils-only",
