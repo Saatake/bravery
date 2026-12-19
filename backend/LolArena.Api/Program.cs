@@ -63,25 +63,27 @@ builder.Services.AddSingleton<IAuthService>(_ => new AuthService(appPassword, au
 builder.Services.AddSingleton<ISessionService, SessionService>();
 builder.Services.AddScoped<IMatchService, MatchService>();
 
-// Configura CORS permitindo o frontend local e o dominio publicado na Vercel
-var allowedOrigins = builder.Configuration
+// Configura CORS permitindo apenas o dominio oficial na Vercel (e localhost em dev)
+var configuredOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
-    .Get<string[]>() ?? ["http://localhost:3000"];
+    .Get<string[]>() ?? [];
+
+var allowedOrigins = new HashSet<string>(configuredOrigins, StringComparer.OrdinalIgnoreCase)
+{
+    "https://braverygg.vercel.app"
+};
+
+if (builder.Environment.IsDevelopment())
+{
+    allowedOrigins.Add("http://localhost:3000");
+}
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendPolicy", policy =>
     {
         policy
-            .SetIsOriginAllowed(origin =>
-            {
-                if (allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-                return Uri.TryCreate(origin, UriKind.Absolute, out var uri)
-                    && uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase);
-            })
+            .SetIsOriginAllowed(origin => allowedOrigins.Contains(origin))
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -117,7 +119,7 @@ builder.Services.AddRateLimiter(options =>
             partitionKey: GetClientIp(ctx),
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 15,
+                PermitLimit = 4,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));

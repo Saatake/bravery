@@ -311,10 +311,21 @@ public sealed class SessionService : ISessionService
         lock (_syncLock)
         {
             var room = RequireRoom(code);
+            var safeClasses = (filters.ExcludedClasses ?? [])
+                .Where(c => !string.IsNullOrWhiteSpace(c) && c.Length <= 32)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(20)
+                .ToList();
+            var safeChamps = (filters.ExcludedChampionIds ?? [])
+                .Where(id => !string.IsNullOrWhiteSpace(id) && id.Length <= 40)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(300)
+                .ToList();
+
             room.Filters = new BanlistFilter
             {
-                ExcludedClasses = filters.ExcludedClasses ?? [],
-                ExcludedChampionIds = filters.ExcludedChampionIds ?? []
+                ExcludedClasses = safeClasses,
+                ExcludedChampionIds = safeChamps
             };
             room.UpdatedAt = DateTimeOffset.UtcNow;
             _repository.Save(room);
