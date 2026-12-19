@@ -9,6 +9,7 @@ namespace LolArena.Api.Repositories;
 public sealed class InMemorySessionRepository : ISessionRepository
 {
     private static readonly TimeSpan PublicRoomTtl = TimeSpan.FromHours(6);
+    private const int MaxPublicRooms = 500;
     private readonly ConcurrentDictionary<string, SessionRoom> _rooms = new(StringComparer.OrdinalIgnoreCase);
 
     public SessionRoom? Get(string code)
@@ -24,6 +25,11 @@ public sealed class InMemorySessionRepository : ISessionRepository
 
     public SessionRoom Save(SessionRoom room)
     {
+        if (room.Mode == SessionMode.Public && !_rooms.ContainsKey(room.Code))
+        {
+            CleanupExpiredPublicRooms();
+            EvictOldestIfOverCap();
+        }
         _rooms[room.Code] = room;
         return room;
     }
@@ -33,6 +39,20 @@ public sealed class InMemorySessionRepository : ISessionRepository
     public IReadOnlyCollection<SessionRoom> GetAll() => _rooms.Values.ToList();
 
     public void Remove(string code) => _rooms.TryRemove(code, out _);
+
+    private void EvictOldestIfOverCap()
+    {
+        var publicRooms = _rooms
+            .Where(p => p.Value.Mode == SessionMode.Public)
+            .OrderBy(p => p.Value.UpdatedAt)
+            .ToList();
+
+        var excess = publicRooms.Count - MaxPublicRooms + 1;
+        for (var i = 0; i < excess; i++)
+        {
+            _rooms.TryRemove(publicRooms[i].Key, out _);
+        }
+    }
 
     private void CleanupExpiredPublicRooms()
     {

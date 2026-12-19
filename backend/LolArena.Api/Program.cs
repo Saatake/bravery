@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using LolArena.Api.Hubs;
 using LolArena.Api.Interfaces;
 using LolArena.Api.Repositories;
@@ -87,6 +88,41 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    static string GetClientIp(HttpContext ctx)
+    {
+        var forwarded = ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(forwarded))
+        {
+            return forwarded.Split(',')[0].Trim();
+        }
+        return ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    }
+
+    options.AddPolicy("auth-login", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: GetClientIp(ctx),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 6,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("create-session", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: GetClientIp(ctx),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 15,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
 var app = builder.Build();
 
 // Garante a criacao automatica da tabela no PostgreSQL sem derrubar o servidor se o banco demorar no startup
@@ -105,6 +141,7 @@ catch (Exception ex)
 }
 
 app.UseCors("FrontendPolicy");
+app.UseRateLimiter();
 
 app.MapControllers();
 app.MapHub<ArenaHub>("/hubs/arena");

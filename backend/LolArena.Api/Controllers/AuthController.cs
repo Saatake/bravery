@@ -1,5 +1,6 @@
 using LolArena.Api.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LolArena.Api.Controllers;
 
@@ -18,6 +19,7 @@ public sealed class AuthController : ControllerBase
 
     // Valida a senha da sala privada e devolve o token assinado
     [HttpPost("login")]
+    [EnableRateLimiting("auth-login")]
     public IActionResult Login([FromBody] LoginRequest request)
     {
         if (!_auth.VerifyPassword(request.Password))
