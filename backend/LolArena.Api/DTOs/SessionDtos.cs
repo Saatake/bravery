@@ -10,6 +10,12 @@ public sealed record CreateSessionResponse(
     SessionRoomDto Room
 );
 
+public sealed record ChairClaimDto(
+    string SlotId,
+    string PlayerName,
+    int SlotIndex
+);
+
 public sealed record SessionRoomDto(
     string Code,
     string Mode,
@@ -19,7 +25,10 @@ public sealed record SessionRoomDto(
     BanlistFilterDto Filters,
     string? FocusedSlotId,
     string? ActiveChallengeId,
-    SpinEventDto? LastSpinEvent
+    SpinEventDto? LastSpinEvent,
+    string? ActiveSurpriseEvent = null,
+    List<ChampionInfo>? ChairChampions = null,
+    Dictionary<string, ChairClaimDto>? ChairClaims = null
 );
 
 public sealed record PlayerSlotDto(
@@ -43,5 +52,6 @@ public sealed record SpinEventDto(
     string TriggeredBy,
     string Type,
     string? SlotId,
-    Dictionary<string, ChampionInfo> Winners
+    Dictionary<string, ChampionInfo> Winners,
+    string? SurpriseEvent = null
 );

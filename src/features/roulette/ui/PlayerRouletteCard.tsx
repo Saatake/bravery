@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Dices,
   ExternalLink,
+  Hammer,
   Maximize2,
   RefreshCw,
   Swords,
@@ -43,6 +44,10 @@ interface PlayerRouletteCardProps<TId extends string = string> {
     player: RouletteSlotPlayer<TId>,
     champion: Champion
   ) => void;
+  onOpenRandomBuild?: (
+    player: RouletteSlotPlayer<TId>,
+    champion: Champion
+  ) => void;
 }
 
 const ITEM_HEIGHT = 112;
@@ -60,6 +65,7 @@ export function PlayerRouletteCard<TId extends string = string>({
   onRollSolo,
   onReroll,
   onPreviewSplash,
+  onOpenRandomBuild,
 }: PlayerRouletteCardProps<TId>) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
@@ -430,8 +436,20 @@ export function PlayerRouletteCard<TId extends string = string>({
           )}
         </div>
 
-        {/* Right Footer Actions: Build OP.GG + Reroll */}
+        {/* Right Footer Actions: Random Build + Build OP.GG + Reroll */}
         <div className="flex items-center gap-1.5 shrink-0">
+          {champion && !isSpinning && onOpenRandomBuild && (
+            <button
+              type="button"
+              onClick={() => onOpenRandomBuild(player, champion)}
+              title={`Gerar build aleatória coerente para ${champion.name}`}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 text-xs font-bold uppercase tracking-wider text-amber-200 hover:bg-amber-500/20 hover:border-amber-400/70 transition cursor-pointer"
+            >
+              <Hammer className="w-3 h-3" />
+              <span>Itens</span>
+            </button>
+          )}
+
           {champion && !isSpinning && (
             <a
               href={getOpggArenaUrl(champion.id)}

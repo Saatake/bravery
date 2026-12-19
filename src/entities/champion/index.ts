@@ -7,6 +7,7 @@ export {
 export { getOpggArenaUrl } from "./lib/opgg";
 export {
   buildDdragonProxyUrl,
+  DDRAGON_ORIGIN,
   resolveChampionImageUrl,
 } from "./lib/ddragon";
 export { SplashPreviewModal } from "./ui/SplashPreviewModal";

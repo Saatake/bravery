@@ -132,6 +132,70 @@ class ArenaSoundEngine {
       osc.stop(now + 1.0);
     });
   }
+
+  /** Dramatic metallic forge anvil impact + prismatic brass horn for Surprise Events */
+  public playSurpriseAnvil() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+
+    // 1. Massive sub-bass impact drop
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(120, now);
+    sub.frequency.exponentialRampToValueAtTime(32, now + 0.75);
+    subGain.gain.setValueAtTime(0.36, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.9);
+
+    // 2. Metallic anvil strike (inharmonic ring like a forge hammer hitting steel)
+    const anvilPartials = [880, 1345, 1988, 2760];
+    anvilPartials.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i % 2 === 0 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.985, now + 0.7);
+      gain.gain.setValueAtTime(0.11 / (i + 1), now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65 - i * 0.08);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.72);
+    });
+
+    // 3. Dramatic golden brass fanfare swell
+    const brassChord = [146.83, 220.0, 293.66, 369.99, 587.33]; // D major epic power chord
+    brassChord.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, now + 0.04);
+
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(420, now + 0.04);
+      filter.frequency.exponentialRampToValueAtTime(2200, now + 0.25);
+      filter.frequency.exponentialRampToValueAtTime(520, now + 1.45);
+
+      gain.gain.setValueAtTime(0.001, now + 0.04);
+      gain.gain.linearRampToValueAtTime(0.055 / (idx * 0.25 + 1), now + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.5);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now + 0.04);
+      osc.stop(now + 1.55);
+    });
+  }
 }
 
 export const soundEngine = new ArenaSoundEngine();

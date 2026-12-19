@@ -7,6 +7,14 @@ public sealed class BanlistFilter
     public List<string> ExcludedChampionIds { get; set; } = [];
 }
 
+// Registro de quem clicou primeiro em um campeao durante a Troca de Cadeiras
+public sealed class ChairClaim
+{
+    public string SlotId { get; set; } = string.Empty;
+    public string PlayerName { get; set; } = string.Empty;
+    public int SlotIndex { get; set; }
+}
+
 // Evento enviado via SignalR quando acontece um sorteio para sincronizar a animacao da roleta
 public sealed class SpinEvent
 {
@@ -15,6 +23,7 @@ public sealed class SpinEvent
     public string Type { get; set; } = "all"; // "all" ou "solo"
     public string? SlotId { get; set; }
     public Dictionary<string, ChampionInfo> Winners { get; set; } = [];
+    public string? SurpriseEvent { get; set; }
 }
 
 // Estado completo de uma sessao de sorteio
@@ -31,6 +40,9 @@ public sealed class SessionRoom
     public BanlistFilter Filters { get; set; } = new();
     public string? FocusedSlotId { get; set; }
     public string? ActiveChallengeId { get; set; }
+    public string? ActiveSurpriseEvent { get; set; }
+    public List<ChampionInfo> ChairChampions { get; set; } = [];
+    public Dictionary<string, ChairClaim> ChairClaims { get; set; } = [];
     public SpinEvent? LastSpinEvent { get; set; }
 
     // Apenas a sala privada dos amigos persiste historico no PostgreSQL

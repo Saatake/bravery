@@ -79,6 +79,13 @@ public sealed class ArenaHub : Hub
         await Clients.Group(room.Code).SendAsync("RoomUpdated", room);
     }
 
+    public async Task ClaimChairChampion(string code, string championId, string? slotId = null)
+    {
+        EnsureAuthorizedForRoom(code);
+        var room = _sessions.ClaimChairChampion(code, championId, Context.ConnectionId, slotId);
+        await Clients.Group(room.Code).SendAsync("RoomUpdated", room);
+    }
+
     public async Task ClearTable(string code)
     {
         EnsureAuthorizedForRoom(code);

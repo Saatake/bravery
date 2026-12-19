@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -15,9 +16,14 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { SplashPreviewModal } from "@/entities/champion";
+import { Champion, SplashPreviewModal } from "@/entities/champion";
 import { getSlotTheme } from "@/entities/session";
-import { ChallengeBanner } from "@/features/challenge-mode";
+import { RandomBuildModal } from "@/features/build-generator";
+import {
+  ChallengeBanner,
+  SurpriseEventActiveBanner,
+  SurpriseEventModal,
+} from "@/features/challenge-mode";
 import { ActiveBanlistBar, FilterDrawer } from "@/features/champion-filters";
 import {
   EmptySlotCard,
@@ -33,6 +39,10 @@ interface SessionRoomPageProps {
 
 export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
   const session = useSessionRoom(code, initialName);
+  const [buildPreview, setBuildPreview] = useState<{
+    player: RouletteSlotPlayer;
+    champion: Champion;
+  } | null>(null);
 
   if (session.status === "connecting") {
     return (
@@ -262,6 +272,14 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
           </div>
         </section>
 
+        {session.activeSurpriseEvent && (
+          <SurpriseEventActiveBanner
+            eventId={session.activeSurpriseEvent}
+            onReopen={() => session.setShowSurpriseModal(true)}
+            onDismiss={session.dismissSurpriseEvent}
+          />
+        )}
+
         {session.activeChallenge && (
           <ChallengeBanner
             challenge={session.activeChallenge}
@@ -321,6 +339,12 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
                 onPreviewSplash={(player, champion) =>
                   session.setSplashPreview({ player, champion })
                 }
+                onOpenRandomBuild={
+                  session.lockedBuilds[focusedSlot.slotId]
+                    ? (player, champion) =>
+                        setBuildPreview({ player, champion })
+                    : undefined
+                }
               />
             </div>
           </section>
@@ -343,6 +367,12 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
                   onReroll={session.handleReroll}
                   onPreviewSplash={(player, champion) =>
                     session.setSplashPreview({ player, champion })
+                  }
+                  onOpenRandomBuild={
+                    session.lockedBuilds[slot.slotId]
+                      ? (player, champion) =>
+                          setBuildPreview({ player, champion })
+                      : undefined
                   }
                 />
               ) : (
@@ -382,6 +412,32 @@ export function SessionRoomPage({ code, initialName }: SessionRoomPageProps) {
         onClearAll={session.handleClearFilters}
         onImportList={session.updateFilters}
       />
+
+      <SurpriseEventModal
+        eventId={session.activeSurpriseEvent}
+        open={session.showSurpriseModal}
+        onClose={() => session.setShowSurpriseModal(false)}
+        playerBuilds={session.surprisePlayerBuilds}
+        chairChampions={session.chairChampions}
+        chairClaims={session.chairClaims}
+        mySlotId={session.mySlotId}
+        onClaimChair={session.handleClaimChair}
+      />
+
+      {buildPreview && session.lockedBuilds[buildPreview.player.id] && (
+        <RandomBuildModal
+          playerName={buildPreview.player.name}
+          playerAccentHex={buildPreview.player.accentHex}
+          champion={buildPreview.champion}
+          build={session.lockedBuilds[buildPreview.player.id]}
+          eventTitle={
+            session.activeSurpriseEvent === "role-swap"
+              ? "Troca de Papel"
+              : "Build Forçada"
+          }
+          onClose={() => setBuildPreview(null)}
+        />
+      )}
 
       {session.splashPreview && (
         <SplashPreviewModal

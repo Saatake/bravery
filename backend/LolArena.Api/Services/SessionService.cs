@@ -1,3 +1,4 @@
+using System.Globalization;
 using LolArena.Api.DTOs;
 using LolArena.Api.Interfaces;
 using LolArena.Api.Models;
@@ -8,6 +9,14 @@ namespace LolArena.Api.Services;
 public sealed class SessionService : ISessionService
 {
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private const double DefaultSurpriseEventChance = 0.15;
+    private static readonly string[] SurpriseEventIds =
+    [
+        "stat-anvils-only",
+        "musical-chairs",
+        "forced-build",
+        "role-swap"
+    ];
 
     private readonly ISessionRepository _repository;
     private readonly IChampionService _champions;
@@ -154,22 +163,31 @@ public sealed class SessionService : ISessionService
             var picked = Shuffle(pool).Take(targetSlots.Count).ToList();
             var winners = new Dictionary<string, ChampionInfo>();
 
+            string? surpriseEvent = Random.Shared.NextDouble() < GetSurpriseEventChance()
+                ? PickSurpriseEvent(room.ActiveSurpriseEvent, targetSlots.Count)
+                : null;
+            var isMusicalChairs = surpriseEvent == "musical-chairs";
+
             for (var i = 0; i < targetSlots.Count; i++)
             {
                 var slot = targetSlots[i];
                 slot.CurrentChampion = picked[i];
                 slot.History = [];
-                slot.RerollsLeft = SessionRoom.DefaultRerolls;
+                slot.RerollsLeft = isMusicalChairs ? 0 : SessionRoom.DefaultRerolls;
                 winners[slot.SlotId] = picked[i];
             }
 
+            room.ActiveSurpriseEvent = surpriseEvent;
+            room.ChairChampions = isMusicalChairs ? picked.ToList() : [];
+            room.ChairClaims = [];
             room.FocusedSlotId = null;
             room.LastSpinEvent = new SpinEvent
             {
                 EventId = $"{Guid.NewGuid():N}",
                 TriggeredBy = triggeredBy,
                 Type = "all",
-                Winners = winners
+                Winners = winners,
+                SurpriseEvent = surpriseEvent
             };
             room.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -314,6 +332,91 @@ public sealed class SessionService : ISessionService
         }
     }
 
+    public SessionRoomDto ClaimChairChampion(
+        string code,
+        string championId,
+        string connectionId,
+        string? explicitSlotId = null)
+    {
+        lock (_syncLock)
+        {
+            var room = RequireRoom(code);
+            if (room.ActiveSurpriseEvent != "musical-chairs" || room.ChairChampions.Count == 0)
+            {
+                return ToDto(room);
+            }
+
+            var targetChampion = room.ChairChampions.FirstOrDefault(c => c.Id == championId);
+            if (targetChampion is null)
+            {
+                return ToDto(room);
+            }
+
+            var slot = room.Slots.FirstOrDefault(s => s.ConnectionId == connectionId);
+            if (slot is null && !string.IsNullOrWhiteSpace(explicitSlotId))
+            {
+                slot = room.Slots.FirstOrDefault(s => s.SlotId == explicitSlotId && (s.IsOccupied || s.IsFixed));
+            }
+
+            if (slot is null)
+            {
+                throw new InvalidOperationException("Jogador nao encontrado na sala.");
+            }
+
+            // Ja foi pego por alguem ou este jogador ja garantiu um campeao
+            if (room.ChairClaims.ContainsKey(championId)
+                || room.ChairClaims.Values.Any(c => c.SlotId == slot.SlotId))
+            {
+                return ToDto(room);
+            }
+
+            room.ChairClaims[championId] = new ChairClaim
+            {
+                SlotId = slot.SlotId,
+                PlayerName = slot.PlayerName ?? $"Jogador {slot.Index + 1}",
+                SlotIndex = slot.Index
+            };
+
+            // Se sobrou apenas 1 campeao e 1 jogador sem escolha, atribui automaticamente
+            var activeSlots = room.Slots.Where(s => s.IsOccupied || s.IsFixed).ToList();
+            var unclaimedChamps = room.ChairChampions.Where(c => !room.ChairClaims.ContainsKey(c.Id)).ToList();
+            var unclaimedSlots = activeSlots
+                .Where(s => !room.ChairClaims.Values.Any(c => c.SlotId == s.SlotId))
+                .ToList();
+
+            if (unclaimedChamps.Count == 1 && unclaimedSlots.Count == 1)
+            {
+                var lastChamp = unclaimedChamps[0];
+                var lastSlot = unclaimedSlots[0];
+                room.ChairClaims[lastChamp.Id] = new ChairClaim
+                {
+                    SlotId = lastSlot.SlotId,
+                    PlayerName = lastSlot.PlayerName ?? $"Jogador {lastSlot.Index + 1}",
+                    SlotIndex = lastSlot.Index
+                };
+            }
+
+            // Quando todos os campeoes forem reivindicados, aplica nos slots (com 0 rerolls)
+            if (room.ChairChampions.All(c => room.ChairClaims.ContainsKey(c.Id)))
+            {
+                foreach (var champ in room.ChairChampions)
+                {
+                    var claim = room.ChairClaims[champ.Id];
+                    var ownerSlot = room.Slots.FirstOrDefault(s => s.SlotId == claim.SlotId);
+                    if (ownerSlot is not null)
+                    {
+                        ownerSlot.CurrentChampion = champ;
+                        ownerSlot.RerollsLeft = 0;
+                    }
+                }
+            }
+
+            room.UpdatedAt = DateTimeOffset.UtcNow;
+            _repository.Save(room);
+            return ToDto(room);
+        }
+    }
+
     public SessionRoomDto ClearTable(string code)
     {
         lock (_syncLock)
@@ -326,6 +429,9 @@ public sealed class SessionService : ISessionService
                 slot.RerollsLeft = SessionRoom.DefaultRerolls;
             }
             room.FocusedSlotId = null;
+            room.ActiveSurpriseEvent = null;
+            room.ChairChampions.Clear();
+            room.ChairClaims.Clear();
             room.LastSpinEvent = null;
             room.UpdatedAt = DateTimeOffset.UtcNow;
             _repository.Save(room);
@@ -419,6 +525,32 @@ public sealed class SessionService : ISessionService
         return copy;
     }
 
+    private static double GetSurpriseEventChance()
+    {
+        var raw = Environment.GetEnvironmentVariable("SURPRISE_EVENT_CHANCE");
+        if (!string.IsNullOrWhiteSpace(raw)
+            && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+        {
+            return Math.Clamp(parsed, 0.0, 1.0);
+        }
+
+        return DefaultSurpriseEventChance;
+    }
+
+    private static string PickSurpriseEvent(string? previous, int playerCount)
+    {
+        var candidates = SurpriseEventIds
+            .Where(id => playerCount >= 2 || id != "musical-chairs")
+            .ToList();
+
+        if (!string.IsNullOrWhiteSpace(previous) && candidates.Count > 1)
+        {
+            candidates = candidates.Where(id => id != previous).ToList();
+        }
+
+        return candidates[Random.Shared.Next(candidates.Count)];
+    }
+
     private static SessionRoomDto ToDto(SessionRoom room)
     {
         return new SessionRoomDto(
@@ -449,8 +581,15 @@ public sealed class SessionService : ISessionService
                     room.LastSpinEvent.TriggeredBy,
                     room.LastSpinEvent.Type,
                     room.LastSpinEvent.SlotId,
-                    new Dictionary<string, ChampionInfo>(room.LastSpinEvent.Winners)
-                )
+                    new Dictionary<string, ChampionInfo>(room.LastSpinEvent.Winners),
+                    room.LastSpinEvent.SurpriseEvent
+                ),
+            room.ActiveSurpriseEvent,
+            room.ChairChampions.ToList(),
+            room.ChairClaims.ToDictionary(
+                kvp => kvp.Key,
+                kvp => new ChairClaimDto(kvp.Value.SlotId, kvp.Value.PlayerName, kvp.Value.SlotIndex)
+            )
         );
     }
 }

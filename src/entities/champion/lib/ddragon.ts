@@ -1,7 +1,7 @@
 export const DDRAGON_ORIGIN = "https://ddragon.leagueoflegends.com";
 
 export const DDRAGON_IMAGE_PATH_RE =
-  /^\/cdn\/(?:[0-9]+\.[0-9]+\.[0-9]+\/img\/champion\/[A-Za-z0-9_]+\.png|img\/champion\/(?:loading|splash)\/[A-Za-z0-9_]+_0\.jpg)$/;
+  /^\/cdn\/(?:[0-9]+\.[0-9]+\.[0-9]+\/img\/(?:champion\/[A-Za-z0-9_]+|item\/[0-9]+)\.png|img\/champion\/(?:loading|splash)\/[A-Za-z0-9_]+_0\.jpg)$/;
 
 export function buildDdragonProxyUrl(path: string): string {
   return `/api/ddragon-img?path=${encodeURIComponent(path)}`;

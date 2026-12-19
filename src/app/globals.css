@@ -127,6 +127,67 @@ body {
   80% { transform: translateX(5px); }
 }
 
+/* Surprise Event: Stat Anvils Only (GPU-only transform/opacity) */
+@keyframes anvilSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.38) translateY(-28px);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.97) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes surpriseShockwave {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.95);
+    opacity: 0;
+  }
+}
+
+@keyframes surpriseFlash {
+  0% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes slowOrbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-anvil-slam {
+  animation: anvilSlam 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-surprise-shockwave {
+  animation: surpriseShockwave 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-surprise-flash {
+  animation: surpriseFlash 0.65s ease-out forwards;
+}
+
+.animate-slow-orbit {
+  animation: slowOrbit 18s linear infinite;
+}
+
 .animate-reveal-flash {
   animation: revealFlash 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

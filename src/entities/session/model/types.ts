@@ -11,12 +11,25 @@ export interface SessionSlotDto {
   rerollsLeft: number;
 }
 
+export type SurpriseEventId =
+  | "stat-anvils-only"
+  | "musical-chairs"
+  | "forced-build"
+  | "role-swap";
+
 export interface SessionSpinEventDto {
   eventId: string;
   triggeredBy: string;
   type: "all" | "solo";
   slotId?: string | null;
   winners: Record<string, Champion>;
+  surpriseEvent?: SurpriseEventId | null;
+}
+
+export interface ChairClaimDto {
+  slotId: string;
+  playerName: string;
+  slotIndex: number;
 }
 
 export interface SessionRoomDto {
@@ -31,6 +44,9 @@ export interface SessionRoomDto {
   };
   focusedSlotId: string | null;
   activeChallengeId: string | null;
+  activeSurpriseEvent?: SurpriseEventId | null;
+  chairChampions?: Champion[];
+  chairClaims?: Record<string, ChairClaimDto>;
   lastSpinEvent: SessionSpinEventDto | null;
 }
 
