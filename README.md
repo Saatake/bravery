@@ -9,6 +9,7 @@ English | [Português (BR)](README.pt-BR.md)
 
 <br/>
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-braverygg.vercel.app-C89B3C?style=flat&logo=vercel&logoColor=white)](https://braverygg.vercel.app)
 [![CI](https://github.com/Saatake/bravery/actions/workflows/ci.yml/badge.svg)](https://github.com/Saatake/bravery/actions/workflows/ci.yml)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
