@@ -1,102 +1,138 @@
-# Bravery
+<div align="center">
 
-Sorteador em tempo real de campeões para o modo **Arena** do League of Legends. Suporta salas públicas por código com sincronização ao vivo via SignalR, desafios aleatórios, banlist compartilhada, rerolls e uma sala privada com placar persistido em PostgreSQL.
+# Bravery — LoL Arena Champion Randomizer
 
-## Funcionalidades
+**Real-time Hextech roulette for League of Legends Arena mode**  
+Live SignalR rooms · Random challenges & surprise events · Shared banlist · PostgreSQL match history
 
-- **Sessões públicas por código (`/sala/[code]`):** qualquer jogador pode criar uma sala, receber um código curto e compartilhar com o grupo. Os 3 slots começam como placeholders e são preenchidos automaticamente conforme cada pessoa entra ou sai.
-- **Roleta sincronizada ao vivo (SignalR):** todos os participantes assistem ao mesmo giro, resultados, rerolls, filtros e modo foco em tempo real via WebSockets.
-- **Sala privada com histórico (`/privada`):** acesso protegido por senha (HMAC-SHA256) com jogadores fixos e registro de partidas (1º, 2º, 3º, 4º lugar ou Derrota, com observação opcional), winrate e histórico salvo no PostgreSQL.
-- **Catálogo atualizado da Riot:** busca automática da versão e lista de campeões em `pt_BR` direto do Data Dragon (cache de 1 hora), com proxy cacheado de imagens em `/api/ddragon-img`.
-- **Desafios aleatórios:** regras de gameplay (Só Corpo a Corpo, Só à Distância, Zero Mana, classes específicas) e desafios por letra inicial (`A`, `B`, `C`, `G`, `J`, `K`, `L`, `M`, `N`, `R`, `S`, `T`, `V`, `Z`) que travam os filtros automaticamente.
-- **Filtros e Banlist:** exclusão de classes ou campeões individuais, com exportação e importação da lista.
-- **Atalho de Build:** link direto em cada campeão para a página de build do modo Arena no OP.GG (`pt_BR`).
-- **Áudio sintetizado:** efeitos sonoros gerados no navegador via Web Audio API, sem arquivos estáticos.
+English | [Português (BR)](README.pt-BR.md)
 
-## Arquitetura (Monorepo)
+<br/>
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-braverygg.vercel.app-C89B3C?style=flat&logo=vercel&logoColor=white)](https://braverygg.vercel.app)
+[![CI](https://github.com/Saatake/bravery/actions/workflows/ci.yml/badge.svg)](https://github.com/Saatake/bravery/actions/workflows/ci.yml)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![SignalR](https://img.shields.io/badge/SignalR-Real--Time-0078D4)](https://learn.microsoft.com/aspnet/core/signalr/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+<br/>
+
+![Bravery Hextech Roulette Demo](docs/demo.gif)
+
+</div>
+
+---
+
+## Features
+
+- **Real-Time Public Rooms (`/sala/[code]`):** Create a room, share a short join code, and watch player slots populate automatically as friends join or leave.
+- **Synchronized Hextech Roulette (SignalR):** Every participant sees the exact same spin animation, champion reveal, rerolls, filters, and focus mode live over WebSockets.
+- **Surprise Round Events & Random Challenges:** Gameplay rules (Melee Only, Ranged Only, Zero Mana, class locks, starting-letter challenges) plus surprise events like **Forced Build** that lock filters and roll full 6-item builds automatically.
+- **Filters & Shared Banlist:** Exclude specific classes or individual champions, with JSON export/import support.
+- **Private Room with Scoreboard (`/privada`):** Password-protected access (HMAC-SHA256) with fixed players, placement tracking (1st–4th or Defeat), winrate stats, and persistent PostgreSQL history.
+- **Live Riot Data Dragon Catalog:** Automatically fetches the latest patch version, champion roster, and items from Riot's Data Dragon (1h cache) with a cached image proxy at `/api/ddragon-img`.
+- **OP.GG Arena Shortcut:** One-click link on each rolled champion to its Arena build page on OP.GG.
+- **Synthesized Audio:** Zero-asset Hextech sound effects generated natively in the browser via the Web Audio API.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | Next.js 16 (App Router + Turbopack), React 19, TypeScript, Tailwind CSS v4, `@microsoft/signalr`, Lucide Icons |
+| **Backend** | C# / .NET 10, ASP.NET Core Web API, SignalR, Entity Framework Core + Npgsql |
+| **Database** | PostgreSQL (Neon) — falls back to in-memory storage locally when `DATABASE_URL` is unset |
+| **Testing** | xUnit (`backend/LolArena.Api.Tests`) |
+| **Deployment** | Vercel (Frontend) + Render with multi-stage Docker (Backend) |
+
+---
+
+## Monorepo Architecture
 
 ```text
 .
-├── src/                        # Frontend Next.js 16 (Feature-Sliced Design)
-│   ├── app/                    # App Router (/, /sala/[code], /privada, proxy de imagens)
-│   ├── views/                  # Composição de páginas (arena, session-room)
-│   ├── widgets/                # Blocos compostos (header, palco, histórico)
-│   ├── features/               # Interações (lobby, roleta, filtros, desafios, auth, registro)
-│   ├── entities/               # Modelos de domínio (champion, challenge, player, match, session)
-│   └── shared/                 # Infra compartilhada (cliente SignalR, áudio, storage)
-└── backend/                    # Backend ASP.NET Core (.NET 10)
+├── src/                        # Next.js 16 Frontend (Feature-Sliced Design)
+│   ├── app/                    # App Router (/, /sala/[code], /privada, image & data proxies)
+│   ├── views/                  # Page compositions (arena, session-room)
+│   ├── widgets/                # Composite UI blocks (header, stage, match history)
+│   ├── features/               # User interactions (lobby, roulette, filters, challenges, auth)
+│   ├── entities/               # Domain models (champion, challenge, player, match, session)
+│   └── shared/                 # Shared infra (SignalR client, Web Audio, storage, UI)
+└── backend/                    # ASP.NET Core Backend (.NET 10)
     ├── LolArena.Api/
     │   ├── Controllers/        # REST API (sessions, matches, champions, auth, health)
-    │   ├── Hubs/               # ArenaHub (SignalR em /hubs/arena)
-    │   ├── Services/           # Regras de negócio, sorteio, desafios, Data Dragon e auth
-    │   ├── Repositories/       # EF Core + PostgreSQL (Npgsql) e store em memória das sessões
-    │   ├── Interfaces/         # Contratos de services e repositories
-    │   ├── Models/             # Entidades de domínio
-    │   ├── DTOs/               # Contratos de entrada/saída
-    │   └── Dockerfile          # Build multi-stage para deploy em container (Render)
-    └── LolArena.Api.Tests/     # Testes unitários em xUnit
+    │   ├── Hubs/               # ArenaHub (SignalR at /hubs/arena)
+    │   ├── Services/           # Business rules, roulette, challenges, Data Dragon, auth
+    │   ├── Repositories/       # EF Core + PostgreSQL & in-memory session store
+    │   ├── Interfaces/         # Service & repository contracts
+    │   ├── Models/ & DTOs/     # Domain entities & API contracts
+    │   └── Dockerfile          # Multi-stage container build
+    └── LolArena.Api.Tests/     # xUnit unit test suite
 ```
 
-## Stack
+---
 
-- **Frontend:** Next.js 16 (App Router + Turbopack), React 19, TypeScript, Tailwind CSS v4, `@microsoft/signalr`, Lucide Icons
-- **Backend:** C# / .NET 10, ASP.NET Core Web API, SignalR, Entity Framework Core + Npgsql
-- **Banco de Dados:** PostgreSQL (Neon)
-- **Deploy:** Vercel (frontend) + Render com Docker (backend)
+## Running Locally
 
-## Rodando localmente
+### Prerequisites
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Node.js 20+](https://nodejs.org/)
 
-### 1. Backend (.NET 10)
+### 1. Start the Backend (.NET 10)
 
 ```bash
 cd backend/LolArena.Api
 dotnet run
 ```
 
-Por padrão a API sobe em `http://localhost:5296` (ou na porta definida em `Properties/launchSettings.json`). Sem `DATABASE_URL` configurada, o histórico usa automaticamente um repositório em memória para facilitar testes locais.
+The API listens on `http://localhost:5296` by default. Without `DATABASE_URL`, it automatically uses an in-memory repository so you can test locally with zero database setup.
 
-Para rodar os testes unitários:
+Run unit tests:
 
 ```bash
-cd backend/LolArena.Api.Tests
-dotnet test
+dotnet test backend/LolArena.Api.Tests/LolArena.Api.Tests.csproj
 ```
 
-### 2. Frontend (Next.js)
+### 2. Start the Frontend (Next.js)
 
-Crie um arquivo `.env.local` na raiz:
+Create a `.env.local` file in the repository root:
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:5296
 ```
 
-Em seguida instale e rode:
+Install dependencies and run the dev server:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Acesse `http://localhost:3000`.
+Open [http://localhost:3000](http://localhost:3000).
 
-## Variáveis de Ambiente (Produção)
+---
 
-### Backend (Render)
+## Environment Variables (Production)
 
-| Variável | Descrição |
-| --- | --- |
-| `DATABASE_URL` | Connection string PostgreSQL (aceita URI `postgresql://...` do Neon/Supabase ou formato Npgsql) |
-| `APP_PASSWORD` | Senha de acesso à sala privada (`/privada`) |
-| `AUTH_SECRET` | Chave secreta usada na assinatura HMAC-SHA256 do token |
-| `PORT` | Injetada automaticamente pelo Render (padrão `10000`) |
+### Backend (Render / Docker)
 
-Configurações no Render:
-- **Root Directory:** `backend/LolArena.Api`
-- **Runtime:** `Docker`
-- **Health Check Path:** `/api/health`
+| Variable | Description |
+| :--- | :--- |
+| `DATABASE_URL` | PostgreSQL connection string (supports `postgresql://...` URI or Npgsql format) |
+| `APP_PASSWORD` | Password for the private room (`/privada`) |
+| `AUTH_SECRET` | Secret key used for HMAC-SHA256 token signing |
+| `PORT` | Injected automatically by Render (default `10000`) |
 
 ### Frontend (Vercel)
 
-| Variável | Descrição |
-| --- | --- |
-| `NEXT_PUBLIC_API_URL` | URL pública da API no Render (sem barra no final) |
+| Variable | Description |
+| :--- | :--- |
+| `NEXT_PUBLIC_API_URL` | Public URL of the deployed backend API (no trailing slash) |
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE) for details.
